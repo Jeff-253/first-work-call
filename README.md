@@ -78,28 +78,48 @@ npm run demo:relay
 
 `npm start` is the keyboard simulator. `npm run demo` replays the text scripts, including `examples/scripts/sunday-at-3pm.txt`. `npm run demo:relay` feeds simulated Conversation Relay messages through the voice adapter. Neither command places a phone call.
 
-The voice process is separate and stays off unless you configure it:
+The voice process is separate from the text simulator:
 
 ```bash
 npm run voice
 ```
 
-Without `TWILIO_AUTH_TOKEN`, `TWILIO_WEBHOOK_URL`, and `PUBLIC_WEBSOCKET_URL`, that command exits and does not listen. It does not accept unsigned webhooks.
+That command runs `tsx src/transport/twilio/server.ts`. It reads variables already present in the process environment. It does not load a `.env` file. Writing values into `.env` does nothing until those variables are exported in the same shell.
+
+The start check requires only these three:
+
+- `TWILIO_AUTH_TOKEN`
+- `TWILIO_WEBHOOK_URL`
+- `PUBLIC_WEBSOCKET_URL`
+
+`TWILIO_ACCOUNT_SID` is not required to start, and this server does not read it. `TWILIO_ACTION_URL` is optional. If `PORT` is unset, the process uses `3000`.
+
+If any of the three required variables is missing, the process prints those names and exits. It does not listen, and it does not accept an unsigned webhook.
+
+`.env` is gitignored. Do not commit it, and do not print the values. A safe local export, with no extra dependency:
+
+```bash
+cp .env.example .env
+# Uncomment and fill the file on this machine only.
+set -a
+source .env
+set +a
+npm run voice
+```
+
+`set -a` exports each assignment in `.env` for that shell. Commented lines stay unset. Close the shell when you are done. Do not `echo` the token or the URLs.
 
 ## 真机尚未验证
 
 A real inbound call has not been placed. This phase does not buy a number, upgrade an account, deploy a public server, or submit the hackathon entry.
 
-### What Jeff configures before the first real call
+### Before a first real call
 
-1. Create or open the Twilio account. A trial account cannot use Conversation Relay. See the limitation note below.
-2. Accept the Predictive and Generative AI/ML Features Addendum in Voice settings: [Conversation Relay onboarding](https://www.twilio.com/docs/voice/conversationrelay/onboarding).
-3. Choose a public `https://` webhook URL and a public `wss://` URL. Put them in an uncommitted `.env` copied from `.env.example`.
-4. Put `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` in that `.env`. The auth token is used only to validate `X-Twilio-Signature` on the Voice webhook and the WebSocket handshake.
-5. Point a TwiML App or phone number Voice webhook at `POST` `TWILIO_WEBHOOK_URL`. The signed URL must match that value exactly.
-6. Set `PUBLIC_WEBSOCKET_URL` to the same `wss://` URL returned in the TwiML `<ConversationRelay>` noun.
-7. Optionally set `TWILIO_ACTION_URL` for the `<Connect action>` callback. That route also checks the signature.
-8. Run `npm run voice` only on the machine that should receive those requests. Do not commit the filled `.env`.
+Jeff’s next step is to request the hackathon credit or promo code described in the Devpost rules. Upgrading the trial and buying a phone number stay postponed. Do not do either of those now.
+
+The server still will not place a Conversation Relay call on a trial account. The limitation notes below stay in force. After the credit exists, the postponed setup is a public `https://` webhook URL, a public `wss://` URL, and exporting `TWILIO_AUTH_TOKEN`, `TWILIO_WEBHOOK_URL`, and `PUBLIC_WEBSOCKET_URL` in the shell before `npm run voice`. The signed webhook URL must match `TWILIO_WEBHOOK_URL` exactly. `PUBLIC_WEBSOCKET_URL` must be the same `wss://` URL the TwiML returns. `TWILIO_ACTION_URL` remains optional. Accepting the Predictive and Generative AI/ML Features Addendum is also part of that later setup: [Conversation Relay onboarding](https://www.twilio.com/docs/voice/conversationrelay/onboarding). Account SID is not part of the start check.
+
+Calls are not recorded. Raw transcripts are not written to disk. Each `CallSid` has its own dialogue session. Only a final caller transcript (`prompt.last === true`) advances the scene. Before the relay session ends, Riley speaks the shift recap and one more natural wording of a sentence the caller actually said.
 
 Calls are not recorded. Raw transcripts are not written to disk. Each `CallSid` has its own dialogue session. Only a final caller transcript (`prompt.last === true`) advances the scene. Before the relay session ends, Riley speaks the shift recap and one more natural wording of a sentence the caller actually said.
 
@@ -111,7 +131,7 @@ Conversation Relay is not available on a Twilio trial, so a first real inbound C
 - Trial terms list 75 voice minutes, and list Conversation Relay only under post-upgrade free units (30), not under the trial unit table. [https://www.twilio.com/docs/usage/trials](https://www.twilio.com/docs/usage/trials)
 - Onboarding also requires accepting the AI/ML addendum before `<ConversationRelay>` can be used. [https://www.twilio.com/docs/voice/conversationrelay/onboarding](https://www.twilio.com/docs/voice/conversationrelay/onboarding)
 
-Lowest-cost path, not taken here: request the free hackathon promo code described in the Devpost rules, then apply it when upgrading the trial. After an upgrade, Twilio's trial page says Conversation Relay includes 30 post-upgrade free units, and the first month of a US Local or US/Canada toll-free number is free. This project did not upgrade, buy a number, or redeem a code.
+The Devpost rules describe a free hackathon promo code. Requesting that credit is the next step. Applying it, upgrading, and any number purchase stay postponed. Twilio’s trial page says that after an upgrade, Conversation Relay includes 30 post-upgrade free units, and the first month of a US Local or US/Canada toll-free number is free. This project did not request the code, upgrade, or buy a number.
 
 ## Verification
 
@@ -147,11 +167,12 @@ Shift data, confirmation state, and outcome rules stay separate from dialogue.
 | `src/domain/` | Schedule lookup, confirmation state, and the rule that a change counts only after an explicit confirmation of an available slot |
 | `src/dialogue/` | Parsing, one-question turns, recap text, and the English suggestion |
 | `src/fixtures/harbour-hearth.ts` | Fictional café, people, and the fixed December 2026 shifts |
-| `src/transport/adapter.ts` | Session adapter interface. `local-text` is implemented. `twilio-voice` is reserved and has no implementation |
+| `src/transport/adapter.ts` | Session adapter interface for `local-text` and `twilio-voice` |
 | `src/transport/local-text.ts` | Keyboard adapter used by the CLI and the tests |
+| `src/transport/twilio/` | Conversation Relay webhook, signature check, and per-call session hub |
 | `src/cli.ts` | Local command-line entry |
 
-A later Twilio Voice round can implement the same `SessionAdapter` and pass transcribed speech into it. Copy `.env.example` only in that later round. Those variables are comments, they are not read, and this repo has no secrets.
+`.env.example` is comments only. `npm run voice` does not read that file or a filled `.env`. It reads variables already exported in the environment. Do not commit real tokens or webhook URLs.
 
 ## Fictional data
 

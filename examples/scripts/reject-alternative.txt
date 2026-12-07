@@ -1,0 +1,5 @@
+# Player rejects the first offer, then confirms the alternative.
+I need to change my Saturday shift.
+No, that time doesn't work for me.
+Yes, that works. Please change it.
+Goodbye.

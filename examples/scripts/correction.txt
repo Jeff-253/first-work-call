@@ -1,0 +1,6 @@
+# Player confirms the wrong time, then replaces it and confirms only the correction.
+Please move my Saturday shift to Sunday 13 December, 10:00 to 18:00.
+Yes, I confirm.
+Sorry, I meant Sunday 13 December, 13:00 to 21:00.
+Yes, I confirm that corrected time.
+Goodbye.

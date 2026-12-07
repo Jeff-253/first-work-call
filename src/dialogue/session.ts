@@ -1,6 +1,6 @@
 import { confirmCurrent, emptyConfirmation, noteUnclear, rejectCurrent, setArrangement, withdrawCurrent } from "../domain/confirmation.js";
 import { buildRecap, evaluateOutcome } from "../domain/outcome.js";
-import { dateFromWeekday, findSlot, formatWhen, getSlot, nextOffer } from "../domain/schedule.js";
+import { dateFromWeekday, findSlot, formatWhen, getSlot, nextOffer, rosterHasDate } from "../domain/schedule.js";
 import type { ConfirmationSnapshot, Outcome, WorkplaceSchedule } from "../domain/types.js";
 import type { ShiftSlot } from "../domain/types.js";
 import { suggestMoreNatural, type CoachingTip, type TranscriptLine } from "./coaching.js";
@@ -88,21 +88,28 @@ export class CallSession {
       );
     }
 
+    if (requested.kind === "partial") {
+      return this.replyToPartial(requested);
+    }
+
     if (parsed.reject) {
       this.confirmation = rejectCurrent(this.confirmation);
       if (parsed.end) return "Thanks for calling. Take care.";
       return this.offerNextOrAsk();
     }
 
-    if (parsed.confirm) {
-      return this.applyConfirmation();
+    if (parsed.contrast) {
+      this.confirmation = noteUnclear(this.confirmation);
+      if (this.confirmation.current) this.confirmation = withdrawCurrent(this.confirmation);
+      return "Which date and time would you like instead?";
     }
 
-    if (requested.kind === "partial") {
-      this.confirmation = noteUnclear(this.confirmation);
-      if (requested.date && !requested.start) return "What time on that day do you want?";
-      if (!requested.date && requested.start) return "Which date should I use for that time?";
-      return "Which date and time would you like instead?";
+    if ((parsed.uncertain || parsed.conditional) && this.confirmation.current) {
+      return this.holdOffer(parsed.conditional);
+    }
+
+    if (parsed.confirm) {
+      return this.applyConfirmation();
     }
 
     if (parsed.vague) {
@@ -127,6 +134,40 @@ export class CallSession {
     return this.unclearAsks > 1
       ? "I still need a clear date and time. What day and hours do you want?"
       : "Which date and time would you like instead?";
+  }
+
+  private replyToPartial(requested: ResolvedRequest): string {
+    const namedDate = requested.explicitDate ?? requested.date;
+    const current = this.confirmation.current;
+    if (namedDate && current && current.date !== namedDate) {
+      this.confirmation = withdrawCurrent(this.confirmation);
+    }
+    this.confirmation = noteUnclear(this.confirmation);
+    if (requested.explicitDate && !rosterHasDate(this.schedule, requested.explicitDate)) {
+      return `${formatIsoDate(requested.explicitDate)} is not on the roster. What day and hours do you want?`;
+    }
+    if (requested.date && !requested.start) {
+      return `What time on ${this.labelForDate(requested.date)} do you want?`;
+    }
+    if (!requested.date && requested.start && requested.end) {
+      return `Which date should I use for ${requested.start}–${requested.end}?`;
+    }
+    return "Which date and time would you like instead?";
+  }
+
+  private holdOffer(conditional: boolean): string {
+    const pending = this.confirmation.current;
+    if (this.confirmation.explicitConfirmation) this.confirmation = withdrawCurrent(this.confirmation);
+    this.confirmation = noteUnclear(this.confirmation);
+    if (!pending) return "Which date and time would you like instead?";
+    const when = formatWhen(pending);
+    return conditional
+      ? `${when} depends on that. Do you want that slot?`
+      : `${when} is still the offer. Do you want that slot?`;
+  }
+
+  private labelForDate(date: string): string {
+    return this.schedule.slots.find((slot) => slot.date === date)?.dateLabel ?? formatIsoDate(date);
   }
 
   private resolveRequest(parsed: ParsedUtterance): ResolvedRequest {

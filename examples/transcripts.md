@@ -186,7 +186,7 @@ Riley: I can move you to Sunday 13 December 2026, 10:00–18:00. Does that work?
 
 You: Maybe. I'll think about it.
 
-Riley: No problem. Do you want to confirm that slot?
+Riley: Sunday 13 December 2026, 10:00–18:00 is still the offer. Do you want that slot?
 
 You: Goodbye.
 
@@ -216,7 +216,7 @@ Riley: I can move you to Sunday 13 December 2026, 10:00–18:00. Does that work?
 
 You: Yes, but I haven't decided yet.
 
-Riley: No problem. Do you want to confirm that slot?
+Riley: Sunday 13 December 2026, 10:00–18:00 is still the offer. Do you want that slot?
 
 You: Goodbye.
 
@@ -295,3 +295,115 @@ You said: Sorry, I meant Sunday from 3 to 11 pm.
 Try: I gave you the wrong time. I meant Sunday from 3 to 11 pm.
 
 Outcome: no shift change
+
+## 8. Yes, but I don't know yet
+
+Script: `examples/scripts/hesitation-dont-know.txt`
+
+Riley: Hi Jamie, this is Riley at Harbour & Hearth. What do you need today?
+
+You: Could I change my Saturday shift?
+
+Riley: I can move you to Sunday 13 December 2026, 10:00–18:00. Does that work?
+
+You: Yes, but I don't know yet.
+
+Riley: Sunday 13 December 2026, 10:00–18:00 is still the offer. Do you want that slot?
+
+You: Goodbye.
+
+Riley: Thanks for calling. Take care.
+
+Recap: No shift change was made. You did not explicitly confirm a shift change. You are still scheduled for Saturday 12 December 2026, 09:00–17:00.
+
+More natural English:
+
+You said: Could I change my Saturday shift?
+
+Try: Could I change my Saturday shift, please?
+
+Outcome: no shift change
+
+## 9. Yes, if I can get a ride
+
+Script: `examples/scripts/conditional-yes.txt`
+
+Riley: Hi Jamie, this is Riley at Harbour & Hearth. What do you need today?
+
+You: Could I change my Saturday shift?
+
+Riley: I can move you to Sunday 13 December 2026, 10:00–18:00. Does that work?
+
+You: Yes, if I can get a ride.
+
+Riley: Sunday 13 December 2026, 10:00–18:00 depends on that. Do you want that slot?
+
+You: Goodbye.
+
+Riley: Thanks for calling. Take care.
+
+Recap: No shift change was made. You did not explicitly confirm a shift change. You are still scheduled for Saturday 12 December 2026, 09:00–17:00.
+
+More natural English:
+
+You said: Could I change my Saturday shift?
+
+Try: Could I change my Saturday shift, please?
+
+Outcome: no shift change
+
+## 10. Yes, December 20 instead
+
+Script: `examples/scripts/instead-date.txt`
+
+Riley: Hi Jamie, this is Riley at Harbour & Hearth. What do you need today?
+
+You: Could I change my Saturday shift?
+
+Riley: I can move you to Sunday 13 December 2026, 10:00–18:00. Does that work?
+
+You: Yes, December 20 instead.
+
+Riley: 20 December 2026 is not on the roster. What day and hours do you want?
+
+You: Goodbye.
+
+Riley: Thanks for calling. Take care.
+
+Recap: No shift change was made. The date and time were not clear. You are still scheduled for Saturday 12 December 2026, 09:00–17:00.
+
+More natural English:
+
+You said: Could I change my Saturday shift?
+
+Try: Could I change my Saturday shift, please?
+
+Outcome: no shift change
+
+## 11. Unambiguous yes, please
+
+Script: `examples/scripts/yes-please.txt`
+
+Riley: Hi Jamie, this is Riley at Harbour & Hearth. What do you need today?
+
+You: Could I change my Saturday shift?
+
+Riley: I can move you to Sunday 13 December 2026, 10:00–18:00. Does that work?
+
+You: Yes, please.
+
+Riley: You're confirmed for Sunday 13 December 2026, 10:00–18:00. I'll update the schedule.
+
+You: Goodbye.
+
+Riley: Thanks for calling. Take care.
+
+Recap: Shift change confirmed. Your shift moves from Saturday 12 December 2026, 09:00–17:00 to Sunday 13 December 2026, 10:00–18:00.
+
+More natural English:
+
+You said: Could I change my Saturday shift?
+
+Try: Could I change my Saturday shift, please?
+
+Outcome: shift change confirmed

@@ -11,6 +11,12 @@ export interface ParsedUtterance {
   correction: boolean;
   moveShift: boolean;
   vague: boolean;
+  /** The player has not decided: don't know, not sure, haven't decided, maybe, and similar. */
+  uncertain: boolean;
+  /** Agreement depends on something else: if, unless, as long as. */
+  conditional: boolean;
+  /** The player is replacing the current offer: instead, rather. */
+  contrast: boolean;
   /** Target weekday when the player did not give a day number. */
   weekday: string | null;
   query: SlotQuery | null;
@@ -74,7 +80,17 @@ interface SpokenDate {
   index: number;
 }
 
-const HEDGE_PATTERN = /\b(not decided|haven'?t decided|have not decided|undecided|not sure|unsure|not certain|uncertain|maybe|i'?ll think|i will think|let me think|still thinking|haven'?t made up my mind|have not made up my mind|haven'?t chosen|have not chosen|not yet)\b/i;
+/** Negation near a knowledge or decision word, or an open marker such as maybe. */
+const UNCERTAINTY_PATTERN = /\b(?:don'?t|do not|haven'?t|have not|not|no)\b[\s\S]{0,40}\b(?:know|sure|decided|certain|decision|idea|chosen|mind)\b|\b(?:maybe|perhaps|unsure|undecided)\b|\b(?:i'?ll|i will|let me)\s+think\b|\bnot yet\b|\bstill thinking\b/i;
+
+/** A conditional clause, not a bare yes. */
+const CONDITIONAL_PATTERN = /\b(?:if|unless)\b|\bas long as\b|\bprovided that\b|\bonly if\b|\bassuming\b/i;
+
+const CONTRAST_PATTERN = /\b(?:instead|rather)\b/i;
+
+const NEGATION_PATTERN = /^(?:no|nope)\b|\b(?:doesn'?t work|does not work|not that|i can'?t|i cannot|don'?t want|do not want)\b/i;
+
+const AGREEMENT_PATTERN = /\b(?:i confirm|please confirm|please change it|please book|go ahead|that works|sounds good|i agree|yes please)\b|^yes\b/i;
 
 /**
  * An explicit month and day win over a weekday.
@@ -97,16 +113,22 @@ export function parseUtterance(raw: string): ParsedUtterance {
   const text = raw.trim();
   const range = parseTimeRange(text);
   const date = extractTargetDate(text);
-  const hedged = HEDGE_PATTERN.test(text);
+  const uncertain = UNCERTAINTY_PATTERN.test(text);
+  const conditional = CONDITIONAL_PATTERN.test(text);
+  const contrast = CONTRAST_PATTERN.test(text);
+  const negated = NEGATION_PATTERN.test(text);
   const query = range || date ? { date, start: range?.start ?? null, end: range?.end ?? null } : null;
 
   return {
     end: /\b(goodbye|bye|hang up|that's all|that is all)\b/i.test(text),
-    reject: /^(no|nope)\b|\b(doesn'?t work|does not work|not that one|not that time|i can'?t|i cannot)\b/i.test(text),
-    confirm: !hedged && /\b(i confirm|please confirm|please change it|please book|go ahead|that works|sounds good|i agree|yes please)\b|^yes\b/i.test(text),
+    reject: negated,
+    confirm: !uncertain && !conditional && !contrast && !negated && AGREEMENT_PATTERN.test(text),
     correction: /\b(sorry|i meant|i mean|actually|correction)\b/i.test(text),
     moveShift: /\b(move|change|swap|switch)\b/i.test(text) && /\b(shift|schedule|hours|saturday|sunday)\b/i.test(text),
-    vague: hedged || /\b(don'?t know|do not know|sometime|soon|another day|whenever)\b/i.test(text),
+    vague: uncertain || /\b(sometime|soon|another day|whenever)\b/i.test(text),
+    uncertain,
+    conditional,
+    contrast,
     weekday: extractTargetWeekday(text),
     query,
   };

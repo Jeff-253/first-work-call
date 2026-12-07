@@ -16,6 +16,10 @@ test("recorded transcripts match the local simulator", () => {
     "hesitation",
     "off-roster-date",
     "correction-off-roster",
+    "hesitation-dont-know",
+    "conditional-yes",
+    "instead-date",
+    "yes-please",
   ];
   for (const name of scripts) {
     const result = runScript(name);

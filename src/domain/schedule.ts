@@ -16,6 +16,10 @@ export function getCurrentShift(schedule: WorkplaceSchedule): ShiftSlot {
  * A weekday with no day number maps to a roster date only when that weekday
  * occurs on exactly one date. An explicit day number is never rewritten here.
  */
+export function rosterHasDate(schedule: WorkplaceSchedule, date: string): boolean {
+  return schedule.slots.some((slot) => slot.date === date);
+}
+
 export function dateFromWeekday(schedule: WorkplaceSchedule, weekday: string): string | null {
   const dates = new Set(
     schedule.slots

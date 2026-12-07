@@ -81,6 +81,10 @@ Recorded dialogues for the four required situations live in [examples/transcript
 | Hedged yes, then goodbye | [examples/scripts/hesitation.txt](examples/scripts/hesitation.txt) |
 | A date that is not on the roster | [examples/scripts/off-roster-date.txt](examples/scripts/off-roster-date.txt) |
 | Correction to a time that is not on the roster | [examples/scripts/correction-off-roster.txt](examples/scripts/correction-off-roster.txt) |
+| Yes, but the player does not know yet | [examples/scripts/hesitation-dont-know.txt](examples/scripts/hesitation-dont-know.txt) |
+| Yes, only if a condition is met | [examples/scripts/conditional-yes.txt](examples/scripts/conditional-yes.txt) |
+| Yes, but a different date | [examples/scripts/instead-date.txt](examples/scripts/instead-date.txt) |
+| Unambiguous yes, please | [examples/scripts/yes-please.txt](examples/scripts/yes-please.txt) |
 
 Situation 4 is three short calls, one for each way a change can fail. Each recap says that no shift change was made. A hedged yes, a date that is not on the roster, and a correction that was never re-confirmed also end with no shift change.
 

@@ -1,11 +1,9 @@
 import type { CallResult } from "../dialogue/session.js";
 
 /**
- * Session boundary for a later Twilio Voice round.
- * `local-text` is the keyboard simulator used now.
- * `twilio-voice` is reserved: a future adapter would pass transcribed
- * caller speech into the same turn methods. This round does not implement it,
- * place calls, or read credentials.
+ * Session boundary shared by the keyboard simulator and Conversation Relay.
+ * `local-text` is the CLI. `twilio-voice` is one isolated phone call.
+ * The relay hub validates Twilio signatures before a live socket is accepted.
  */
 export type SessionKind = "local-text" | "twilio-voice";
 

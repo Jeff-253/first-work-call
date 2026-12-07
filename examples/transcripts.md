@@ -407,3 +407,33 @@ You said: Could I change my Saturday shift?
 Try: Could I change my Saturday shift, please?
 
 Outcome: shift change confirmed
+
+## 12. Yes, Sunday at 3 pm
+
+Script: `examples/scripts/sunday-at-3pm.txt`
+
+A start time with no end time does not book the 10:00–18:00 offer, and no end time is invented.
+
+Riley: Hi Jamie, this is Riley at Harbour & Hearth. What do you need today?
+
+You: Could I change my Saturday shift?
+
+Riley: I can move you to Sunday 13 December 2026, 10:00–18:00. Does that work?
+
+You: Yes, Sunday at 3 pm.
+
+Riley: You said Sunday at 15:00, and that has no end time. What end time do you want?
+
+You: Goodbye.
+
+Riley: Thanks for calling. Take care.
+
+Recap: No shift change was made. You did not explicitly confirm a shift change. You are still scheduled for Saturday 12 December 2026, 09:00–17:00.
+
+More natural English:
+
+You said: Could I change my Saturday shift?
+
+Try: Could I change my Saturday shift, please?
+
+Outcome: no shift change

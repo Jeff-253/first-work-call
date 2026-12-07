@@ -28,6 +28,21 @@ export function isCompleteQuery(
   return Boolean(query?.date && query.start && query.end);
 }
 
+/**
+ * A single clock time, such as "at 3 pm", is only a start.
+ * It is not a range, and this function does not invent an end time.
+ */
+export function parseSingleClock(text: string): string | null {
+  if (parseTimeRange(text)) return null;
+  const match = text.match(/\bat\s+(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\b/i)
+    ?? text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)\b/i);
+  if (!match?.[1]) return null;
+  const minutePart = match[2];
+  const mer = meridiem(match[3]);
+  if (!mer && minutePart === undefined) return null;
+  return to24(Number(match[1]), Number(minutePart ?? "0"), mer, null);
+}
+
 export function parseTimeRange(text: string): { start: string; end: string } | null {
   const match = text.match(
     /\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s*(?:to|–|—|-)\s*(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\b/i,
@@ -103,21 +118,30 @@ export function extractTargetDate(text: string): string | null {
 }
 
 /** Weekday used as the target only when the player did not also name a day of the month. */
+const WEEKDAY_PATTERN = "sunday|monday|tuesday|wednesday|thursday|friday|saturday";
+
 export function extractTargetWeekday(text: string): string | null {
   if (chooseSpokenDate(text)) return null;
-  const match = text.match(/\b(?:to|for|on|meant)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i);
-  return match?.[1]?.toLowerCase() ?? null;
+  const directed = text.match(new RegExp(`\\b(?:to|for|on|meant)\\s+(${WEEKDAY_PATTERN})\\b`, "i"));
+  if (directed?.[1]) return directed[1].toLowerCase();
+  if (!parseTimeRange(text) && !parseSingleClock(text)) return null;
+  const withoutSourceShift = text.replace(new RegExp(`\\bmy\\s+(?:${WEEKDAY_PATTERN})\\s+shift\\b`, "gi"), " ");
+  const named = withoutSourceShift.match(new RegExp(`\\b(${WEEKDAY_PATTERN})\\b`, "i"));
+  return named?.[1]?.toLowerCase() ?? null;
 }
 
 export function parseUtterance(raw: string): ParsedUtterance {
   const text = raw.trim();
   const range = parseTimeRange(text);
+  const singleStart = range ? null : parseSingleClock(text);
   const date = extractTargetDate(text);
   const uncertain = UNCERTAINTY_PATTERN.test(text);
   const conditional = CONDITIONAL_PATTERN.test(text);
   const contrast = CONTRAST_PATTERN.test(text);
   const negated = NEGATION_PATTERN.test(text);
-  const query = range || date ? { date, start: range?.start ?? null, end: range?.end ?? null } : null;
+  const query = range || singleStart || date
+    ? { date, start: range?.start ?? singleStart, end: range?.end ?? null }
+    : null;
 
   return {
     end: /\b(goodbye|bye|hang up|that's all|that is all)\b/i.test(text),

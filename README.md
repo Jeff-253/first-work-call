@@ -1,3 +1,101 @@
-# New repo
+# First Work Call (第一通工作电话)
 
-This repo was created by a Cursor cloud agent.
+Local practice for English learners who have just arrived in Canada and need to rehearse a work phone call.
+
+This round is a **local simulator only**. You type what you would say. A fictional supervisor answers in short English. The app does not place phone calls, connect to Twilio, buy a number, or call any network API.
+
+## Scene
+
+You are Jamie Ellison, a new team member at the fictional Harbour & Hearth Café in Toronto. You call your supervisor, Riley Moss, to move a Saturday shift to Sunday. Riley is a gender-neutral fictional name. The conversation is in English and is meant to last about two or three minutes. This round has this one scene.
+
+You can type freely. There is no button menu. Riley asks one question at a time and may offer another time if you say no. If you correct a date or time, only the corrected arrangement is kept. The shift changes only when you explicitly confirm a slot that is actually open. After the call, you get a recap and one more natural wording of a sentence you said. Pronunciation is not scored.
+
+## Fixed schedule
+
+Dates are fixtures, so the recap does not depend on today's date.
+
+| Shift | Status |
+| --- | --- |
+| Saturday 12 December 2026, 09:00–17:00 | Your current shift |
+| Sunday 13 December 2026, 09:00–17:00 | Unavailable |
+| Sunday 13 December 2026, 10:00–18:00 | Available. Riley offers this first if you do not name a time. |
+| Sunday 13 December 2026, 13:00–21:00 | Available alternative |
+
+## Install
+
+Requires Node.js 20 or newer.
+
+```bash
+npm install
+```
+
+## Start
+
+From the repo root:
+
+```bash
+npm start
+```
+
+Type your lines at the `You:` prompt. Type `goodbye` to hang up.
+
+Replay a recorded player script:
+
+```bash
+npm start -- --script examples/scripts/happy-path.txt
+```
+
+Replay every example:
+
+```bash
+npm run demo
+```
+
+## Test
+
+```bash
+npm test
+```
+
+Optional type check:
+
+```bash
+npm run typecheck
+```
+
+## Verification
+
+- **本地验证通过** — verified locally by running `npm test` and the CLI simulator (`npm start -- --script ...`) on this machine. No API key and no network call is required for that check.
+- **真机尚未验证** — not yet verified on a real phone or Twilio. This round does not dial out, provision a number, deploy, or submit a hackathon entry.
+
+## Example transcripts
+
+Recorded dialogues for the four required situations live in [examples/transcripts.md](examples/transcripts.md).
+
+| Situation | Player script |
+| --- | --- |
+| 1. Happy path: Saturday moves to Sunday 13:00–21:00 | [examples/scripts/happy-path.txt](examples/scripts/happy-path.txt) |
+| 2. Player rejects the first offer, then confirms the alternative | [examples/scripts/reject-alternative.txt](examples/scripts/reject-alternative.txt) |
+| 3. Player corrects a wrong time; only the correction is kept | [examples/scripts/correction.txt](examples/scripts/correction.txt) |
+| 4. Unclear date, unavailable slot, or no explicit agreement | [examples/scripts/unclear.txt](examples/scripts/unclear.txt), [examples/scripts/unavailable.txt](examples/scripts/unavailable.txt), [examples/scripts/not-confirmed.txt](examples/scripts/not-confirmed.txt) |
+
+Situation 4 is three short calls, one for each way a change can fail. Each recap says that no shift change was made.
+
+## Layout
+
+Shift data, confirmation state, and outcome rules stay separate from dialogue.
+
+| Path | Role |
+| --- | --- |
+| `src/domain/` | Schedule lookup, confirmation state, and the rule that a change counts only after an explicit confirmation of an available slot |
+| `src/dialogue/` | Parsing, one-question turns, recap text, and the English suggestion |
+| `src/fixtures/harbour-hearth.ts` | Fictional café, people, and the fixed December 2026 shifts |
+| `src/transport/adapter.ts` | Session adapter interface. `local-text` is implemented. `twilio-voice` is reserved and has no implementation |
+| `src/transport/local-text.ts` | Keyboard adapter used by the CLI and the tests |
+| `src/cli.ts` | Local command-line entry |
+
+A later Twilio Voice round can implement the same `SessionAdapter` and pass transcribed speech into it. Copy `.env.example` only in that later round. Those variables are comments, they are not read, and this repo has no secrets.
+
+## Fictional data
+
+Harbour & Hearth Café, Jamie Ellison, and Riley Moss are invented. The schedule is invented. Do not add real employee names, phone numbers, or workplace schedules.

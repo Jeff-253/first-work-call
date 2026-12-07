@@ -12,6 +12,20 @@ export function getCurrentShift(schedule: WorkplaceSchedule): ShiftSlot {
   return slot;
 }
 
+/**
+ * A weekday with no day number maps to a roster date only when that weekday
+ * occurs on exactly one date. An explicit day number is never rewritten here.
+ */
+export function dateFromWeekday(schedule: WorkplaceSchedule, weekday: string): string | null {
+  const dates = new Set(
+    schedule.slots
+      .filter((slot) => slot.weekday.toLowerCase() === weekday.toLowerCase())
+      .map((slot) => slot.date),
+  );
+  if (dates.size !== 1) return null;
+  return [...dates][0] ?? null;
+}
+
 export function findSlot(
   schedule: WorkplaceSchedule,
   date: string,

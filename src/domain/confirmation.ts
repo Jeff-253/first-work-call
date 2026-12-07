@@ -48,6 +48,16 @@ export function confirmCurrent(state: ConfirmationSnapshot, slotAvailable: boole
   };
 }
 
+/**
+ * A later correction drops the arrangement on the table, including a yes
+ * that was given before the player changed the date or time.
+ */
+export function withdrawCurrent(state: ConfirmationSnapshot): ConfirmationSnapshot {
+  const withdrawn = rejectCurrent(state);
+  if (!withdrawn.explicitConfirmation) return withdrawn;
+  return { ...withdrawn, explicitConfirmation: false };
+}
+
 export function rejectCurrent(state: ConfirmationSnapshot): ConfirmationSnapshot {
   if (!state.current) return state;
   return {

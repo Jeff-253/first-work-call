@@ -1,10 +1,10 @@
-import { confirmCurrent, emptyConfirmation, noteUnclear, rejectCurrent, setArrangement } from "../domain/confirmation.js";
+import { confirmCurrent, emptyConfirmation, noteUnclear, rejectCurrent, setArrangement, withdrawCurrent } from "../domain/confirmation.js";
 import { buildRecap, evaluateOutcome } from "../domain/outcome.js";
-import { findSlot, formatWhen, getSlot, nextOffer } from "../domain/schedule.js";
+import { dateFromWeekday, findSlot, formatWhen, getSlot, nextOffer } from "../domain/schedule.js";
 import type { ConfirmationSnapshot, Outcome, WorkplaceSchedule } from "../domain/types.js";
 import type { ShiftSlot } from "../domain/types.js";
 import { suggestMoreNatural, type CoachingTip, type TranscriptLine } from "./coaching.js";
-import { isCompleteQuery, parseUtterance, type ParsedUtterance } from "./parse.js";
+import { parseUtterance, type ParsedUtterance } from "./parse.js";
 
 export interface CallResult {
   outcome: Outcome;
@@ -66,17 +66,26 @@ export class CallSession {
   }
 
   private apply(parsed: ParsedUtterance): string {
-    if (parsed.correction && parsed.query && !isCompleteQuery(parsed.query)) {
+    const requested = this.resolveRequest(parsed);
+
+    if (parsed.correction && requested.kind === "partial") {
+      this.confirmation = withdrawCurrent(this.confirmation);
       this.confirmation = noteUnclear(this.confirmation);
       return "Which date and time did you mean?";
     }
 
-    if ((parsed.correction || parsed.reject) && isCompleteQuery(parsed.query)) {
-      return this.applyNamedSlot(parsed.query.date, parsed.query.start, parsed.query.end, true, false);
-    }
-
-    if (isCompleteQuery(parsed.query)) {
-      return this.applyNamedSlot(parsed.query.date, parsed.query.start, parsed.query.end, false, parsed.confirm);
+    if (requested.kind === "complete" && requested.date && requested.start && requested.end) {
+      return this.applyNamedSlot(
+        {
+          date: requested.date,
+          start: requested.start,
+          end: requested.end,
+          explicitDate: requested.explicitDate,
+          weekday: requested.weekday,
+        },
+        parsed.correction,
+        parsed.confirm && !parsed.correction,
+      );
     }
 
     if (parsed.reject) {
@@ -89,9 +98,11 @@ export class CallSession {
       return this.applyConfirmation();
     }
 
-    if (parsed.query && !isCompleteQuery(parsed.query)) {
+    if (requested.kind === "partial") {
       this.confirmation = noteUnclear(this.confirmation);
-      return "What time on that day do you want?";
+      if (requested.date && !requested.start) return "What time on that day do you want?";
+      if (!requested.date && requested.start) return "Which date should I use for that time?";
+      return "Which date and time would you like instead?";
     }
 
     if (parsed.vague) {
@@ -118,16 +129,34 @@ export class CallSession {
       : "Which date and time would you like instead?";
   }
 
-  private applyNamedSlot(date: string, start: string, end: string, corrected: boolean, alsoConfirm: boolean): string {
-    const slot = findSlot(this.schedule, date, start, end);
+  private resolveRequest(parsed: ParsedUtterance): ResolvedRequest {
+    const start = parsed.query?.start ?? null;
+    const end = parsed.query?.end ?? null;
+    const explicitDate = parsed.query?.date ?? null;
+    const date = explicitDate ?? (parsed.weekday ? dateFromWeekday(this.schedule, parsed.weekday) : null);
+    if (date && start && end) {
+      return { kind: "complete", date, start, end, explicitDate, weekday: parsed.weekday };
+    }
+    if (date || start || end || parsed.weekday) {
+      return { kind: "partial", date, start, end, explicitDate, weekday: parsed.weekday };
+    }
+    return { kind: "none", date: null, start: null, end: null, explicitDate: null, weekday: null };
+  }
+
+  private applyNamedSlot(requested: SpokenSlot, corrected: boolean, alsoConfirm: boolean): string {
+    const slot = findSlot(this.schedule, requested.date, requested.start, requested.end);
     if (!slot) {
+      const current = this.confirmation.current;
+      const different = !current
+        || current.date !== requested.date
+        || current.start !== requested.start
+        || current.end !== requested.end;
+      if (corrected || different) this.confirmation = withdrawCurrent(this.confirmation);
       this.confirmation = noteUnclear(this.confirmation);
-      return "I don't have that date and time on the schedule. What day and hours do you want?";
+      return `${describeRequest(requested)} is not on the roster. What day and hours do you want?`;
     }
     this.confirmation = setArrangement(this.confirmation, slot);
-    if (alsoConfirm) {
-      this.confirmation = confirmCurrent(this.confirmation, slot.available);
-    }
+    if (alsoConfirm) this.confirmation = confirmCurrent(this.confirmation, slot.available);
     return this.promptForSlot(slot, corrected);
   }
 
@@ -193,6 +222,56 @@ export class CallSession {
       transcript: this.transcript.map((line) => ({ ...line })),
     };
   }
+}
+
+interface ResolvedRequest {
+  kind: "complete" | "partial" | "none";
+  date: string | null;
+  start: string | null;
+  end: string | null;
+  explicitDate: string | null;
+  weekday: string | null;
+}
+
+interface SpokenSlot {
+  date: string;
+  start: string;
+  end: string;
+  explicitDate: string | null;
+  weekday: string | null;
+}
+
+const MONTH_LABELS = [
+  "",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function describeRequest(requested: SpokenSlot): string {
+  const time = `${requested.start}–${requested.end}`;
+  if (requested.explicitDate) return `${formatIsoDate(requested.explicitDate)}, ${time}`;
+  if (requested.weekday) return `${capitalize(requested.weekday)}, ${time}`;
+  return time;
+}
+
+function formatIsoDate(iso: string): string {
+  const [year, month, day] = iso.split("-");
+  const label = MONTH_LABELS[Number(month)] ?? month;
+  return `${Number(day)} ${label} ${year}`;
+}
+
+function capitalize(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
 function firstName(fullName: string): string {

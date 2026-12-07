@@ -201,3 +201,97 @@ You said: Maybe. I'll think about it.
 Try: I need a little time to think about it. I'll call you back to confirm.
 
 Outcome: no shift change
+
+## 5. Hedged yes
+
+Script: `examples/scripts/hesitation.txt`
+
+"Yes, but I haven't decided yet" is not an agreement. Riley still offers Sunday 13 December 2026, 10:00–18:00, and the shift stays on Saturday.
+
+Riley: Hi Jamie, this is Riley at Harbour & Hearth. What do you need today?
+
+You: Could I change my Saturday shift?
+
+Riley: I can move you to Sunday 13 December 2026, 10:00–18:00. Does that work?
+
+You: Yes, but I haven't decided yet.
+
+Riley: No problem. Do you want to confirm that slot?
+
+You: Goodbye.
+
+Riley: Thanks for calling. Take care.
+
+Recap: No shift change was made. You did not explicitly confirm a shift change. You are still scheduled for Saturday 12 December 2026, 09:00–17:00.
+
+More natural English:
+
+You said: Could I change my Saturday shift?
+
+Try: Could I change my Saturday shift, please?
+
+Outcome: no shift change
+
+## 6. A date that is not on the roster
+
+Script: `examples/scripts/off-roster-date.txt`
+
+Sunday 20 December 2026 is not rewritten as 13 December. That date is not on the roster, so nothing is booked.
+
+Riley: Hi Jamie, this is Riley at Harbour & Hearth. What do you need today?
+
+You: Could I change my Saturday shift?
+
+Riley: I can move you to Sunday 13 December 2026, 10:00–18:00. Does that work?
+
+You: Yes, Sunday December 20 from 10 am to 6 pm.
+
+Riley: 20 December 2026, 10:00–18:00 is not on the roster. What day and hours do you want?
+
+You: Goodbye.
+
+Riley: Thanks for calling. Take care.
+
+Recap: No shift change was made. The date and time were not clear. You are still scheduled for Saturday 12 December 2026, 09:00–17:00.
+
+More natural English:
+
+You said: Could I change my Saturday shift?
+
+Try: Could I change my Saturday shift, please?
+
+Outcome: no shift change
+
+## 7. Correction to a time that is not on the roster
+
+Script: `examples/scripts/correction-off-roster.txt`
+
+The player agrees to 10:00–18:00, then corrects to Sunday 15:00–23:00. That time is not on the roster, and the earlier yes is withdrawn.
+
+Riley: Hi Jamie, this is Riley at Harbour & Hearth. What do you need today?
+
+You: Could I change my Saturday shift?
+
+Riley: I can move you to Sunday 13 December 2026, 10:00–18:00. Does that work?
+
+You: Yes please.
+
+Riley: You're confirmed for Sunday 13 December 2026, 10:00–18:00. I'll update the schedule.
+
+You: Sorry, I meant Sunday from 3 to 11 pm.
+
+Riley: Sunday, 15:00–23:00 is not on the roster. What day and hours do you want?
+
+You: Goodbye.
+
+Riley: Thanks for calling. Take care.
+
+Recap: No shift change was made. The date and time were not clear. You are still scheduled for Saturday 12 December 2026, 09:00–17:00.
+
+More natural English:
+
+You said: Sorry, I meant Sunday from 3 to 11 pm.
+
+Try: I gave you the wrong time. I meant Sunday from 3 to 11 pm.
+
+Outcome: no shift change

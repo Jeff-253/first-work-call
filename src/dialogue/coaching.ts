@@ -83,6 +83,9 @@ export function suggestMoreNatural(transcript: readonly TranscriptLine[]): Coach
       suggestion: "I'd like to move my Saturday shift to Sunday, please.",
     };
   }
+  if (fallback.endsWith("?")) {
+    return { original: fallback, suggestion: fallback.replace(/\?$/, ", please?") };
+  }
   return {
     original: fallback,
     suggestion: fallback.endsWith(".") ? fallback.replace(/\.$/, ", please.") : `${fallback}, please.`,

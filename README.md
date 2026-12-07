@@ -78,8 +78,11 @@ Recorded dialogues for the four required situations live in [examples/transcript
 | 2. Player rejects the first offer, then confirms the alternative | [examples/scripts/reject-alternative.txt](examples/scripts/reject-alternative.txt) |
 | 3. Player corrects a wrong time; only the correction is kept | [examples/scripts/correction.txt](examples/scripts/correction.txt) |
 | 4. Unclear date, unavailable slot, or no explicit agreement | [examples/scripts/unclear.txt](examples/scripts/unclear.txt), [examples/scripts/unavailable.txt](examples/scripts/unavailable.txt), [examples/scripts/not-confirmed.txt](examples/scripts/not-confirmed.txt) |
+| Hedged yes, then goodbye | [examples/scripts/hesitation.txt](examples/scripts/hesitation.txt) |
+| A date that is not on the roster | [examples/scripts/off-roster-date.txt](examples/scripts/off-roster-date.txt) |
+| Correction to a time that is not on the roster | [examples/scripts/correction-off-roster.txt](examples/scripts/correction-off-roster.txt) |
 
-Situation 4 is three short calls, one for each way a change can fail. Each recap says that no shift change was made.
+Situation 4 is three short calls, one for each way a change can fail. Each recap says that no shift change was made. A hedged yes, a date that is not on the roster, and a correction that was never re-confirmed also end with no shift change.
 
 ## Layout
 

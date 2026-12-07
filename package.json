@@ -11,7 +11,7 @@
     "start": "tsx src/cli.ts",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "demo": "tsx src/cli.ts --script examples/scripts/happy-path.txt && tsx src/cli.ts --script examples/scripts/reject-alternative.txt && tsx src/cli.ts --script examples/scripts/correction.txt && tsx src/cli.ts --script examples/scripts/unclear.txt && tsx src/cli.ts --script examples/scripts/unavailable.txt && tsx src/cli.ts --script examples/scripts/not-confirmed.txt"
+    "demo": "tsx src/cli.ts --script examples/scripts/happy-path.txt && tsx src/cli.ts --script examples/scripts/reject-alternative.txt && tsx src/cli.ts --script examples/scripts/correction.txt && tsx src/cli.ts --script examples/scripts/unclear.txt && tsx src/cli.ts --script examples/scripts/unavailable.txt && tsx src/cli.ts --script examples/scripts/not-confirmed.txt && tsx src/cli.ts --script examples/scripts/hesitation.txt && tsx src/cli.ts --script examples/scripts/off-roster-date.txt && tsx src/cli.ts --script examples/scripts/correction-off-roster.txt"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

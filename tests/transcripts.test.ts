@@ -20,6 +20,7 @@ test("recorded transcripts match the local simulator", () => {
     "conditional-yes",
     "instead-date",
     "yes-please",
+    "sunday-at-3pm",
   ];
   for (const name of scripts) {
     const result = runScript(name);

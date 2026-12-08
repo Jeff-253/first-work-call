@@ -11,10 +11,16 @@
     "start": "tsx src/cli.ts",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "demo": "tsx src/cli.ts --script examples/scripts/happy-path.txt && tsx src/cli.ts --script examples/scripts/reject-alternative.txt && tsx src/cli.ts --script examples/scripts/correction.txt && tsx src/cli.ts --script examples/scripts/unclear.txt && tsx src/cli.ts --script examples/scripts/unavailable.txt && tsx src/cli.ts --script examples/scripts/not-confirmed.txt && tsx src/cli.ts --script examples/scripts/hesitation.txt && tsx src/cli.ts --script examples/scripts/off-roster-date.txt && tsx src/cli.ts --script examples/scripts/correction-off-roster.txt && tsx src/cli.ts --script examples/scripts/hesitation-dont-know.txt && tsx src/cli.ts --script examples/scripts/conditional-yes.txt && tsx src/cli.ts --script examples/scripts/instead-date.txt && tsx src/cli.ts --script examples/scripts/yes-please.txt"
+    "demo": "tsx src/cli.ts --script examples/scripts/happy-path.txt && tsx src/cli.ts --script examples/scripts/reject-alternative.txt && tsx src/cli.ts --script examples/scripts/correction.txt && tsx src/cli.ts --script examples/scripts/unclear.txt && tsx src/cli.ts --script examples/scripts/unavailable.txt && tsx src/cli.ts --script examples/scripts/not-confirmed.txt && tsx src/cli.ts --script examples/scripts/hesitation.txt && tsx src/cli.ts --script examples/scripts/off-roster-date.txt && tsx src/cli.ts --script examples/scripts/correction-off-roster.txt && tsx src/cli.ts --script examples/scripts/hesitation-dont-know.txt && tsx src/cli.ts --script examples/scripts/conditional-yes.txt && tsx src/cli.ts --script examples/scripts/instead-date.txt && tsx src/cli.ts --script examples/scripts/yes-please.txt && tsx src/cli.ts --script examples/scripts/sunday-at-3pm.txt",
+    "demo:relay": "tsx src/transport/twilio/demo.ts",
+    "voice": "tsx src/transport/twilio/server.ts"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "@types/ws": "^8.18.1",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3"
   }

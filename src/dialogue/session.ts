@@ -143,6 +143,10 @@ export class CallSession {
       this.confirmation = withdrawCurrent(this.confirmation);
     }
     this.confirmation = noteUnclear(this.confirmation);
+    if (requested.start && !requested.end) {
+      const when = describeOpenClock(requested);
+      return `You said ${when}, and that has no end time. What end time do you want?`;
+    }
     if (requested.explicitDate && !rosterHasDate(this.schedule, requested.explicitDate)) {
       return `${formatIsoDate(requested.explicitDate)} is not on the roster. What day and hours do you want?`;
     }
@@ -297,6 +301,13 @@ const MONTH_LABELS = [
   "November",
   "December",
 ];
+
+function describeOpenClock(requested: ResolvedRequest): string {
+  const clock = requested.start ?? "";
+  if (requested.weekday) return `${capitalize(requested.weekday)} at ${clock}`;
+  if (requested.explicitDate) return `${formatIsoDate(requested.explicitDate)} at ${clock}`;
+  return clock;
+}
 
 function describeRequest(requested: SpokenSlot): string {
   const time = `${requested.start}–${requested.end}`;

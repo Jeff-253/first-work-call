@@ -2,7 +2,7 @@
 
 Local practice for English learners who have just arrived in Canada and need to rehearse a work phone call.
 
-This round is a **local simulator only**. You type what you would say. A fictional supervisor answers in short English. The app does not place phone calls, connect to Twilio, buy a number, or call any network API.
+The keyboard simulator runs offline. The separate voice service handles inbound practice calls and updates their duration limit via Twilio.
 
 ## Scene
 
@@ -86,52 +86,52 @@ npm run voice
 
 That command runs `tsx src/transport/twilio/server.ts`. It reads variables already present in the process environment. It does not load a `.env` file. Writing values into `.env` does nothing until those variables are exported in the same shell.
 
-The start check requires only these three:
+### Restricted inbound test
 
-- `TWILIO_AUTH_TOKEN`
-- `TWILIO_WEBHOOK_URL`
-- `PUBLIC_WEBSOCKET_URL`
+Use a single process and a protected environment file. Set TWILIO_AUTH_TOKEN,
+TWILIO_ACCOUNT_SID, TWILIO_WEBHOOK_URL (exact public HTTPS POST URL),
+PUBLIC_WEBSOCKET_URL (WSS), FWC_CALLER_KEY and FWC_ALLOWED_TAGS.
+TWILIO_ACTION_URL is optional. PORT defaults to 3000. Missing gate settings
+prevent startup. Stage new settings before restarting, and retain the previous
+release for rollback.
 
-`TWILIO_ACCOUNT_SID` is not required to start, and this server does not read it. `TWILIO_ACTION_URL` is optional. If `PORT` is unset, the process uses `3000`.
-
-If any of the three required variables is missing, the process prints those names and exits. It does not listen, and it does not accept an unsigned webhook.
-
-`.env` is gitignored. Do not commit it, and do not print the values. A safe local export, with no extra dependency:
+Generate a separate random key (32 random bytes as hex). Each allowed tag is
+HMAC-SHA256 of the exact caller ID in E.164 format including +, using the
+hex key as UTF-8 text, output as lowercase hex. Separate tags with commas.
+On a trusted Bash terminal, write a fresh single-caller configuration to a
+**new private file** (never commit it). Do not enable shell tracing.
 
 ```bash
-cp .env.example .env
-# Uncomment and fill the file on this machine only.
-set -a
-source .env
-set +a
-npm run voice
+set +x
+umask 077
+read -rs -p 'Test caller (+countrycode...): ' caller
+printf '%s' "$caller" | node --input-type=module -e '
+import {randomBytes,createHmac} from "node:crypto";
+import {readFileSync} from "node:fs";
+const from=readFileSync(0,"utf8");
+if (!/^\+[1-9]\d{7,14}$/.test(from)) process.exit(1);
+const key=randomBytes(32).toString("hex");
+console.log("FWC_CALLER_KEY="+key);
+console.log("FWC_ALLOWED_TAGS="+createHmac("sha256",key).update(from).digest("hex"));
+' > caller.env.private
+unset caller
 ```
 
-`set -a` exports each assignment in `.env` for that shell. Commented lines stay unset. Close the shell when you are done. Do not `echo` the token or the URLs.
+Move both lines securely into the protected service configuration, remove
+the temporary file and keep all credentials off Git. Caller ID can be spoofed.
+Only enable routing during a supervised test window. Use a dedicated number.
+Get informed consent in advance and retain a separate minimal consent record.
+Review [Twilio onboarding](https://www.twilio.com/docs/voice/conversationrelay/onboarding)
+before enabling live traffic.
 
-## 真机尚未验证
-
-A real inbound call has not been placed. This phase does not buy a number, upgrade an account, deploy a public server, or submit the hackathon entry.
-
-### Before a first real call
-
-Jeff’s next step is to request the hackathon credit or promo code described in the Devpost rules. Upgrading the trial and buying a phone number stay postponed. Do not do either of those now.
-
-The server still will not place a Conversation Relay call on a trial account. The limitation notes below stay in force. After the credit exists, the postponed setup is a public `https://` webhook URL, a public `wss://` URL, and exporting `TWILIO_AUTH_TOKEN`, `TWILIO_WEBHOOK_URL`, and `PUBLIC_WEBSOCKET_URL` in the shell before `npm run voice`. The signed webhook URL must match `TWILIO_WEBHOOK_URL` exactly. `PUBLIC_WEBSOCKET_URL` must be the same `wss://` URL the TwiML returns. `TWILIO_ACTION_URL` remains optional. Accepting the Predictive and Generative AI/ML Features Addendum is also part of that later setup: [Conversation Relay onboarding](https://www.twilio.com/docs/voice/conversationrelay/onboarding). Account SID is not part of the start check.
-
-Calls are not recorded. Raw transcripts are not written to disk. Each `CallSid` has its own dialogue session. Only a final caller transcript (`prompt.last === true`) advances the scene. Before the relay session ends, Riley speaks the shift recap and one more natural wording of a sentence the caller actually said.
-
-Calls are not recorded. Raw transcripts are not written to disk. Each `CallSid` has its own dialogue session. Only a final caller transcript (`prompt.last === true`) advances the scene. Before the relay session ends, Riley speaks the shift recap and one more natural wording of a sentence the caller actually said.
-
-### Trial account limit
-
-Conversation Relay is not available on a Twilio trial, so a first real inbound Conversation Relay call cannot be completed on a trial account.
-
-- Devpost rules: "Some Twilio features, including Conversation Relay, are not available on trial accounts." [https://twilio.devpost.com/rules](https://twilio.devpost.com/rules)
-- Trial terms list 75 voice minutes, and list Conversation Relay only under post-upgrade free units (30), not under the trial unit table. [https://www.twilio.com/docs/usage/trials](https://www.twilio.com/docs/usage/trials)
-- Onboarding also requires accepting the AI/ML addendum before `<ConversationRelay>` can be used. [https://www.twilio.com/docs/voice/conversationrelay/onboarding](https://www.twilio.com/docs/voice/conversationrelay/onboarding)
-
-The Devpost rules describe a free hackathon promo code. Requesting that credit is the next step. Applying it, upgrading, and any number purchase stay postponed. Twilio’s trial page says that after an upgrade, Conversation Relay includes 30 post-upgrade free units, and the first month of a US Local or US/Canada toll-free number is free. This project did not request the code, upgrade, or buy a number.
+Signed inbound POST → caller check → spoken disclosure → DTMF 1 on the
+same URL → update the existing inbound Call with TimeLimit=120 → Relay.
+Allow outbound HTTPS to api.twilio.com. A failed update ends the call.
+Only one WebSocket setup can claim the approved CallSid. A local timer
+also ends Relay 120 seconds after the first webhook, including consent time.
+No automatic dialing. No app audio recording or transcript storage.
+This does not cap total charges across calls. Check actual call duration and
+cost after a supervised test. Live carrier behavior remains unverified.
 
 ## Verification
 

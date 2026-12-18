@@ -10,7 +10,7 @@ export type SessionKind = "local-text" | "twilio-voice";
 export interface SessionAdapter {
   readonly kind: SessionKind;
   start(): string;
-  playerSays(text: string): string;
+  playerSays(text: string, interrupted?: boolean): string;
   ended(): boolean;
   hangUp(): void;
   preview(): CallResult;

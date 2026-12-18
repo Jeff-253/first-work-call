@@ -2,7 +2,7 @@ import { harbourHearthSchedule } from "../../fixtures/harbour-hearth.js";
 import { ConversationRelayHub } from "./hub.js";
 import type { RelayOutbound } from "./protocol.js";
 
-const scenarios: Array<{ title: string; lines: string[] }> = [
+const scenarios: Array<{ title: string; lines: string[]; interruptBefore?: number }> = [
   {
     title: "Successful shift change",
     lines: ["Could I change my Saturday shift?", "Yes, please.", "Goodbye."],
@@ -22,6 +22,11 @@ const scenarios: Array<{ title: string; lines: string[] }> = [
     ],
   },
   {
+    title: "Caller interrupts the morning offer and proposes the afternoon",
+    interruptBefore: 1,
+    lines: ["Could I change my Saturday shift?", "Yes, Sunday 1 pm to 9 pm", "Yes, please.", "Goodbye."],
+  },
+  {
     title: "Partial speech is ignored",
     lines: [],
   },
@@ -39,7 +44,11 @@ for (const [index, scenario] of scenarios.entries()) {
     print(hub.disconnect(sid));
     continue;
   }
-  for (const line of scenario.lines) {
+  for (const [turn, line] of scenario.lines.entries()) {
+    if (turn === scenario.interruptBefore) {
+      console.log("(caller interrupts)");
+      print(hub.ingest(sid, { type: "interrupt" }));
+    }
     console.log(`Caller: ${line}`);
     print(hub.ingest(sid, { type: "prompt", voicePrompt: line, last: true }));
   }

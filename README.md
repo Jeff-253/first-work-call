@@ -177,3 +177,16 @@ Shift data, confirmation state, and outcome rules stay separate from dialogue.
 ## Fictional data
 
 Harbour & Hearth Café, Jamie Ellison, and Riley Moss are invented. The schedule is invented. Do not add real employee names, phone numbers, or workplace schedules.
+
+### Barge-in smoke test
+
+Run `npm run demo:relay` offline. In the interruption scenario, ask to change
+Saturday's shift. Cut off the morning offer with “Yes, Sunday 1 pm to 9 pm”.
+Expect the supervisor to read back 13:00–21:00 and ask for confirmation.
+Only a new “Yes, please” should confirm it. Repeat but hang up before saying
+yes and expect no change. A bare yes during an interrupted offer triggers
+a full read-back. Wait for it to finish before confirming.
+
+The simulator injects the interrupt event. It cannot verify live audio cutoff,
+speech recognition, or Twilio billing. For a live check, verify those separately
+and listen for the final recap. Closing speech is intentionally non-interruptible.

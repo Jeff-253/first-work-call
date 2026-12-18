@@ -1,5 +1,7 @@
+import { CallGate, callLimit } from "./gate.js";
+import { bindSocket } from "./socket.js";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { WebSocketServer, type WebSocket } from "ws";
+import { WebSocketServer } from "ws";
 import { harbourHearthSchedule } from "../../fixtures/harbour-hearth.js";
 import { acceptRelayHandshake, handleRelayAction, handleVoiceWebhook } from "./http.js";
 import { ConversationRelayHub } from "./hub.js";
@@ -20,9 +22,11 @@ if (!authToken || !publicWebhookUrl || !publicWebsocketUrl) {
   process.exit(1);
 }
 
+const gate = new CallGate(process.env.FWC_CALLER_KEY ?? "", process.env.FWC_ALLOWED_TAGS ?? "",
+  callLimit(process.env.TWILIO_ACCOUNT_SID ?? "", authToken));
 const hub = new ConversationRelayHub(harbourHearthSchedule);
 const server = createServer((request, response) => {
-  void routeHttp(request, response);
+  void routeHttp(request, response).catch(() => { response.writeHead(500).end(); });
 });
 const sockets = new WebSocketServer({ noServer: true });
 
@@ -34,7 +38,7 @@ server.on("upgrade", (request, socket, head) => {
     return;
   }
   sockets.handleUpgrade(request, socket, head, (ws) => {
-    bindSocket(ws);
+    bindSocket(ws, gate, hub);
   });
 });
 
@@ -42,28 +46,16 @@ server.listen(port, "127.0.0.1", () => {
   console.log(`Voice webhook listening on 127.0.0.1:${port}. Recording is off. No public deploy was performed.`);
 });
 
-function bindSocket(ws: WebSocket): void {
-  const socketId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  ws.on("message", (data) => {
-    const outbound = hub.ingest(socketId, data.toString());
-    for (const message of outbound) ws.send(JSON.stringify(message));
-  });
-  ws.on("close", () => {
-    const outbound = hub.disconnect(socketId);
-    for (const message of outbound) {
-      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
-    }
-  });
-}
-
 async function routeHttp(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
-  const params = request.method === "GET" ? paramsFrom(url) : await readForm(request);
+  if (request.method !== "POST") { response.writeHead(405).end(); return; }
+  const params = await readForm(request);
   const signature = headerValue(request, "x-twilio-signature");
   const voiceRequest = { signature, publicUrl: publicWebhookUrl, params };
-  const result = url.pathname === "/voice/action"
+  const result = actionUrl && (url.pathname === "/voice/action" || url.pathname === new URL(actionUrl).pathname)
     ? handleRelayAction({ ...voiceRequest, publicUrl: actionUrl ?? publicWebhookUrl }, authToken)
-    : handleVoiceWebhook(voiceRequest, {
+    : await handleVoiceWebhook(voiceRequest, {
+      gate,
       authToken,
       websocketUrl: publicWebsocketUrl,
       actionUrl,
@@ -75,10 +67,6 @@ async function routeHttp(request: IncomingMessage, response: ServerResponse): Pr
 function headerValue(request: IncomingMessage, name: string): string | undefined {
   const value = request.headers[name];
   return Array.isArray(value) ? value[0] : value;
-}
-
-function paramsFrom(url: URL): Record<string, string> {
-  return Object.fromEntries(url.searchParams.entries());
 }
 
 async function readForm(request: IncomingMessage): Promise<Record<string, string>> {

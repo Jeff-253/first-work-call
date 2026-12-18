@@ -1,3 +1,4 @@
+import type { CallGate } from "./gate.js";
 import { conversationRelayTwiml, emptyTwiml } from "./twiml.js";
 import { isValidTwilioSignature } from "./signature.js";
 
@@ -18,20 +19,28 @@ export interface VoiceHttpConfig {
   authToken: string;
   websocketUrl: string;
   actionUrl?: string;
+  gate: CallGate;
 }
 
 /**
  * Production inbound Voice webhook. Unsigned and invalid signatures are rejected.
  */
-export function handleVoiceWebhook(request: VoiceHttpRequest, config: VoiceHttpConfig): VoiceHttpResponse {
+export async function handleVoiceWebhook(request: VoiceHttpRequest, config: VoiceHttpConfig): Promise<VoiceHttpResponse> {
   if (!isValidTwilioSignature(config.authToken, request.signature, request.publicUrl, request.params)) {
     return { status: 403, contentType: "text/plain; charset=utf-8", body: "Invalid Twilio signature" };
   }
-  return {
-    status: 200,
-    contentType: "text/xml; charset=utf-8",
-    body: conversationRelayTwiml({ websocketUrl: config.websocketUrl, actionUrl: config.actionUrl }),
-  };
+  const { From, CallSid, Digits } = request.params;
+  const decision = await config.gate.decide(CallSid ?? "", From ?? "", Digits);
+  const xml = (body: string) => ({ status: 200, contentType: "text/xml; charset=utf-8", body });
+  if (decision === "reject") return xml('<Response><Reject reason="rejected"/></Response>');
+  if (decision === "hangup") return xml("<Response><Hangup/></Response>");
+  if (decision === "ask") {
+    // Without an action URL, Gather posts to this same signed webhook.
+    return xml('<Response><Say>This is an AI English practice call. Twilio and its providers process your speech in real time. This app does not record audio. Please use fictional details.</Say>' +
+      '<Gather input="dtmf" numDigits="1" method="POST" timeout="5" finishOnKey="">' +
+      '<Say>Press one to agree and start, or hang up to decline.</Say></Gather><Hangup/></Response>');
+  }
+  return xml(conversationRelayTwiml({ websocketUrl: config.websocketUrl, actionUrl: config.actionUrl }));
 }
 
 /** Connect action callback. Also requires a valid signature and does not record. */

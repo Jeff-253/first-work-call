@@ -24,7 +24,7 @@ export interface RelayText {
   type: "text";
   token: string;
   last: true;
-  interruptible: false;
+  interruptible: boolean;
 }
 
 export interface RelayEnd {
@@ -63,8 +63,8 @@ export function parseRelayMessage(raw: unknown): RelayInbound | null {
   return null;
 }
 
-export function textToken(token: string): RelayText {
-  return { type: "text", token, last: true, interruptible: false };
+export function textToken(token: string, interruptible = true): RelayText {
+  return { type: "text", token, last: true, interruptible };
 }
 
 function parseJson(raw: string): unknown {

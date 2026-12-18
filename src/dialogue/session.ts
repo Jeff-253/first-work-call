@@ -35,12 +35,12 @@ export class CallSession {
     return line;
   }
 
-  say(playerText: string): string {
+  say(playerText: string, interrupted = false): string {
     if (this.ended) return "This call has already ended.";
     const text = playerText.trim();
     this.transcript.push({ speaker: "player", text });
     const parsed = parseUtterance(text);
-    const reply = this.apply(parsed);
+    const reply = this.apply(parsed, interrupted);
     this.pushSupervisor(reply);
     if (parsed.end) this.ended = true;
     return reply;
@@ -65,7 +65,7 @@ export class CallSession {
     return this.buildResult();
   }
 
-  private apply(parsed: ParsedUtterance): string {
+  private apply(parsed: ParsedUtterance, interrupted: boolean): string {
     const requested = this.resolveRequest(parsed);
 
     if (parsed.correction && requested.kind === "partial") {
@@ -84,7 +84,7 @@ export class CallSession {
           weekday: requested.weekday,
         },
         parsed.correction,
-        parsed.confirm && !parsed.correction,
+        parsed.confirm && !parsed.correction && !interrupted,
       );
     }
 
@@ -106,6 +106,17 @@ export class CallSession {
 
     if ((parsed.uncertain || parsed.conditional) && this.confirmation.current) {
       return this.holdOffer(parsed.conditional);
+    }
+
+    if (parsed.correction) {
+      this.confirmation = withdrawCurrent(this.confirmation);
+      return "What day and hours did you mean?";
+    }
+
+    if (parsed.confirm && interrupted && this.confirmation.current) {
+      // The caller may have heard only part of the offer. Repeat it in full.
+      const slot = getSlot(this.schedule, this.confirmation.current.slotId);
+      if (slot) return this.promptForSlot(slot, false);
     }
 
     if (parsed.confirm) {
@@ -139,7 +150,7 @@ export class CallSession {
   private replyToPartial(requested: ResolvedRequest): string {
     const namedDate = requested.explicitDate ?? requested.date;
     const current = this.confirmation.current;
-    if (namedDate && current && current.date !== namedDate) {
+    if (current && (requested.start || current.date !== namedDate)) {
       this.confirmation = withdrawCurrent(this.confirmation);
     }
     this.confirmation = noteUnclear(this.confirmation);
@@ -200,8 +211,11 @@ export class CallSession {
       this.confirmation = noteUnclear(this.confirmation);
       return `${describeRequest(requested)} is not on the roster. What day and hours do you want?`;
     }
+    // A yes that introduces a different shift is a proposal, never an acceptance.
+    const previous = this.confirmation.current;
+    const changed = previous !== null && previous.slotId !== slot.id;
     this.confirmation = setArrangement(this.confirmation, slot);
-    if (alsoConfirm) this.confirmation = confirmCurrent(this.confirmation, slot.available);
+    if (alsoConfirm && !changed) this.confirmation = confirmCurrent(this.confirmation, slot.available);
     return this.promptForSlot(slot, corrected);
   }
 

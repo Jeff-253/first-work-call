@@ -109,3 +109,90 @@ test("two concurrent calls do not share confirmation state", () => {
   assert.equal(hub.hasCall("CA-left"), true);
   assert.equal(hub.hasCall("CA-right"), false);
 });
+
+function offeredCall() {
+  const hub = new ConversationRelayHub(harbourHearthSchedule);
+  const greeting = hub.ingest("a", setup("CA-a"));
+  const offer = hub.ingest("a", prompt("Could I change my Saturday shift?", true));
+  assert.match(tokens(offer)[0], /10:00–18:00/);
+  return { hub, greeting, offer };
+}
+
+function finishCall(hub: ConversationRelayHub, changed: boolean) {
+  const closing = hub.ingest("a", prompt("Goodbye.", true));
+  assert.deepEqual(closing.at(-1), { type: "end", handoffData: JSON.stringify({ shiftChange: changed }) });
+  assert.equal(hub.hasCall("CA-a"), false);
+  return tokens(closing).join(" ");
+}
+
+test("greeting and offer allow barge-in, terminal speech does not", () => {
+  const { hub, greeting, offer } = offeredCall();
+  for (const msg of [...greeting, ...offer]) assert.ok(msg.type === "text" && msg.interruptible);
+  for (const msg of hub.ingest("a", prompt("Goodbye.", true))) {
+    if (msg.type === "text") assert.equal(msg.interruptible, false);
+  }
+});
+
+test("interrupt metadata and partial words cannot accept a cut-off offer", () => {
+  const { hub } = offeredCall();
+  for (const event of [
+    { type: "interrupt", utteranceUntilInterrupt: "Yes, please" },
+    { type: "interrupt" }, prompt("Yes", false), prompt("Yes", true, "interim"), prompt(" ", true),
+  ]) assert.deepEqual(hub.ingest("a", event), []);
+  const repeat = tokens(hub.ingest("a", prompt("Yes", true)))[0];
+  assert.match(repeat, /10:00–18:00.*confirm.*\?/);
+  finishCall(hub, false);
+});
+
+test("a fresh yes after the repeated offer can confirm", () => {
+  const { hub } = offeredCall();
+  hub.ingest("a", { type: "interrupt" });
+  hub.ingest("a", prompt("Yes", true));
+  hub.ingest("a", prompt("Yes, please", true));
+  finishCall(hub, true);
+});
+
+test("interrupt state never crosses calls", () => {
+  const { hub } = offeredCall();
+  hub.ingest("b", setup("CA-b"));
+  hub.ingest("b", { type: "interrupt" });
+  hub.ingest("a", prompt("Yes", true));
+  finishCall(hub, true);
+});
+
+for (const interrupted of [false, true]) {
+  for (const confirmed of [false, true]) {
+    test(`counteroffer interrupted=${interrupted}, later consent=${confirmed}`, () => {
+      const { hub } = offeredCall();
+      if (interrupted) hub.ingest("a", { type: "interrupt" });
+      const reply = tokens(hub.ingest("a", prompt("Yes, Sunday 1 pm to 9 pm", true)))[0];
+      assert.match(reply, /13:00–21:00.*confirm.*\?/);
+      if (confirmed) hub.ingest("a", prompt("Yes, please", true));
+      const recap = finishCall(hub, confirmed);
+      if (confirmed) assert.match(recap, /Shift change confirmed.*13:00–21:00/);
+      else assert.match(recap, /No shift change/);
+    });
+  }
+}
+
+for (const correction of ["Wait!", "Actually", "Yes, Sunday at 3 pm", "Yes, 1 pm to 9 pm",
+  "Yes, Sunday 3 pm to 9 pm", "Yes, Sunday 9 am to 5 pm"]) {
+  test(`no stale acceptance after: ${correction}`, () => {
+    const { hub } = offeredCall();
+    hub.ingest("a", prompt("Yes", true));
+    hub.ingest("a", { type: "interrupt" });
+    hub.ingest("a", prompt(correction, true));
+    hub.ingest("a", prompt("Yes", true));
+    finishCall(hub, false);
+  });
+}
+
+for (const ambiguous of ["Yes, Monday", "Yes, one to nine", "Yes, at 3", "Yes, later"]) {
+  test(`clarify unresolved schedule: ${ambiguous}`, () => {
+    const { hub } = offeredCall();
+    const reply = tokens(hub.ingest("a", prompt(ambiguous, true)))[0];
+    assert.match(reply, /\?$/);
+    hub.ingest("a", prompt("Yes", true));
+    finishCall(hub, false);
+  });
+}

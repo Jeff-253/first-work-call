@@ -139,6 +139,11 @@ export function parseUtterance(raw: string): ParsedUtterance {
   const conditional = CONDITIONAL_PATTERN.test(text);
   const contrast = CONTRAST_PATTERN.test(text);
   const negated = NEGATION_PATTERN.test(text);
+  // Speech recognition may return words instead of digits. Never let a leading
+  // "yes" accept the old offer when the new time or day is unresolved.
+  const unresolvedSchedule = !range && !singleStart && !date && AGREEMENT_PATTERN.test(text)
+    && (new RegExp(`\\b(${WEEKDAY_PATTERN})\\b`, "i").test(text)
+      || /\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|tomorrow|morning|afternoon|evening|later|earlier)\b/i.test(text));
   const query = range || singleStart || date
     ? { date, start: range?.start ?? singleStart, end: range?.end ?? null }
     : null;
@@ -147,7 +152,7 @@ export function parseUtterance(raw: string): ParsedUtterance {
     end: /\b(goodbye|bye|hang up|that's all|that is all)\b/i.test(text),
     reject: negated,
     confirm: !uncertain && !conditional && !contrast && !negated && AGREEMENT_PATTERN.test(text),
-    correction: /\b(sorry|i meant|i mean|actually|correction)\b/i.test(text),
+    correction: unresolvedSchedule || /\b(sorry|i meant|i mean|actually|correction|wait|hold on|stop)\b/i.test(text),
     moveShift: /\b(move|change|swap|switch)\b/i.test(text) && /\b(shift|schedule|hours|saturday|sunday)\b/i.test(text),
     vague: uncertain || /\b(sometime|soon|another day|whenever)\b/i.test(text),
     uncertain,

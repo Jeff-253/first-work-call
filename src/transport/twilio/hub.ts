@@ -8,6 +8,7 @@ interface LiveCall {
   callSid: string;
   adapter: SessionAdapter;
   closingSent: boolean;
+  interrupted: boolean;
 }
 
 /**
@@ -24,14 +25,21 @@ export class ConversationRelayHub {
     const message = parseRelayMessage(raw);
     if (!message) return [];
     if (message.type === "setup") return this.openCall(socketId, message.callSid);
+    // Relay stops playback. The interrupt contains supervisor audio, not caller intent.
+    if (message.type === "interrupt") {
+      const call = this.liveFor(socketId);
+      if (call) call.interrupted = true;
+      return [];
+    }
     if (message.type !== "prompt") return [];
     if (message.last !== true || message.turnState === "start" || message.turnState === "interim") return [];
     const text = message.voicePrompt.trim();
     if (!text) return [];
     const live = this.liveFor(socketId);
     if (!live || live.closingSent) return [];
-    const reply = live.adapter.playerSays(text);
-    const spoken: RelayOutbound[] = [textToken(reply)];
+    const reply = live.adapter.playerSays(text, live.interrupted);
+    live.interrupted = false;
+    const spoken: RelayOutbound[] = [textToken(reply, !live.adapter.ended())];
     if (live.adapter.ended()) spoken.push(...this.closeCall(live));
     return spoken;
   }
@@ -61,7 +69,7 @@ export class ConversationRelayHub {
     if (existing) return [];
     const adapter = createTwilioVoiceAdapter(this.schedule);
     const greeting = adapter.start();
-    this.calls.set(callSid, { callSid, adapter, closingSent: false });
+    this.calls.set(callSid, { callSid, adapter, closingSent: false, interrupted: false });
     return [textToken(greeting)];
   }
 
@@ -86,8 +94,8 @@ export class ConversationRelayHub {
       ? `You said: ${result.coaching.original} A more natural way to say that is: ${result.coaching.suggestion}`
       : result.coaching.suggestion;
     return [
-      textToken(result.recap),
-      textToken(coaching),
+      textToken(result.recap, false),
+      textToken(coaching, false),
       { type: "end", handoffData: JSON.stringify({ shiftChange: result.outcome.achieved }) },
     ];
   }

@@ -9,7 +9,7 @@ export function createTwilioVoiceAdapter(schedule: WorkplaceSchedule): SessionAd
   return {
     kind: "twilio-voice",
     start: () => session.start(),
-    playerSays: (text: string) => session.say(text),
+    playerSays: (text, interrupted) => session.say(text, interrupted),
     ended: () => session.hasEnded(),
     hangUp: () => session.hangUp(),
     preview: (): CallResult => session.preview(),

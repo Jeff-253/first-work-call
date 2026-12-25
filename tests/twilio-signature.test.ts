@@ -163,3 +163,25 @@ test("socket stops exactly at the original deadline, including consent time", as
   assert.deepEqual(sent, ["text", "end", "closed"]);
   assert.equal(hub.activeCallCount(), 0);
 });
+
+test("optional relay timing reports real interrupt messages without caller data", async t => {
+  const previous = process.env.FWC_RELAY_TIMING;
+  process.env.FWC_RELAY_TIMING = "1";
+  t.after(() => {
+    if (previous === undefined) delete process.env.FWC_RELAY_TIMING;
+    else process.env.FWC_RELAY_TIMING = previous;
+  });
+  const events: string[] = [];
+  t.mock.method(console, "info", (line: string) => events.push(line));
+  const gate = makeGate();
+  await post(gate, params);
+  await post(gate, { ...params, Digits: "1" });
+  const socket = Object.assign(new EventEmitter(), { send() {}, terminate() {} });
+  bindSocket(socket as unknown as WebSocket, gate, new ConversationRelayHub(harbourHearthSchedule));
+  socket.emit("message", JSON.stringify({ type: "setup", callSid: params.CallSid }));
+  socket.emit("message", JSON.stringify({ type: "interrupt", utteranceUntilInterrupt: "private" }));
+  socket.emit("message", JSON.stringify({ type: "prompt", voicePrompt: "private", last: false }));
+  socket.emit("close");
+  assert.deepEqual(events.map(line => JSON.parse(line).event), ["reply_queued", "relay_interrupt"]);
+  for (const line of events) assert.deepEqual(Object.keys(JSON.parse(line)).sort(), ["appMs", "elapsedMs", "event"]);
+});

@@ -103,7 +103,7 @@ Only one WebSocket setup can claim the approved CallSid. A local timer
 also ends Relay 120 seconds after the first webhook, including consent time.
 No automatic dialing. No app audio recording or transcript storage.
 This does not cap total charges across calls. Check actual call duration and
-cost after a supervised test. The optional judge flow still requires a separate live check.
+cost after a supervised test. See [Verification](#verification) for the live judge-mode test.
 
 ### Optional judge window
 
@@ -119,7 +119,13 @@ An answered call can incur charges before code entry. The gate retains up to 64 
 
 ## Verification
 
-The original practice scenario was exercised on a real Twilio loopback call with a synthetic caller. The classifier and judge access were added later and have offline test coverage. The local simulator cannot measure carrier latency, real audio cutoff or billing.
+On December 26, 2026, an 81-second Twilio loopback call tested the judge path with a scripted synthetic caller. The caller entered the eight-digit demo code and pressed 1 after the notice. The test used a separate recording-enabled demo configuration. The operator restored the previous configuration and closed the test line afterward.
+
+1. Jamie asked for help phrasing a request. Riley modelled a question. Jamie then said, “I have a scheduling conflict at work.” Riley began offering Sunday morning.
+2. Jamie interrupted with “Sunday, 1 PM to 9 PM.” The test log recorded `relay_interrupt`. Riley read back the revised hours and asked for confirmation.
+3. Only after “Yes, please” did Riley confirm the fictional shift. After “Goodbye,” the recap preserved the new hours and suggested “Could you read that shift back to me?”
+
+The test harness timed the interruption. This run verified the live call flow with synthetic speech. It did not measure performance across human accents or independent phone networks. The [offline smoke test](#barge-in-smoke-test) exercises additional confirmation cases without placing a call.
 
 ## License
 

@@ -36,10 +36,10 @@ test("a complete call speaks the confirmation, recap, and a real player sentence
     spoken.push(...tokens(last));
   }
   const text = spoken.join("\n");
-  assert.match(text, /You're confirmed for Sunday 13 December 2026, 10:00–18:00/);
+  assert.match(text, /You're confirmed for Sunday from 10 AM to 6 PM/);
   assert.match(text, /Shift change confirmed/);
   assert.match(text, /You said: Could I change my Saturday shift\?/);
-  assert.match(text, /A more natural way to say that is:/);
+  assert.match(text, /Would it be possible to switch my Saturday shift to Sunday/);
   assert.equal(last.at(-1)?.type, "end");
   assert.equal(hub.hasCall("CA-success"), false);
 });
@@ -65,8 +65,8 @@ test("changing the time keeps only the corrected slot in the spoken recap", () =
   hub.ingest("socket-c", prompt("Yes, I confirm that corrected time.", true));
   const closing = hub.ingest("socket-c", prompt("Goodbye.", true));
   const spoken = tokens(closing).join("\n");
-  assert.match(spoken, /to Sunday 13 December 2026, 13:00–21:00/);
-  assert.doesNotMatch(spoken, /10:00–18:00/);
+  assert.match(spoken, /scheduled for Sunday from 1 PM to 9 PM/);
+  assert.doesNotMatch(spoken, /10 AM to 6 PM/);
 });
 
 test("partial transcripts do not advance the dialogue", () => {
@@ -79,7 +79,7 @@ test("partial transcripts do not advance the dialogue", () => {
   const blank = hub.ingest("socket-d", prompt("   ", true));
   assert.deepEqual(blank, []);
   const offer = hub.ingest("socket-d", prompt("Could I change my Saturday shift?", true, "end"));
-  assert.match(tokens(offer).join("\n"), /10:00–18:00/);
+  assert.match(tokens(offer).join("\n"), /10 AM to 6 PM/);
   assert.doesNotMatch(tokens(offer).join("\n"), /You're confirmed/);
 });
 
@@ -114,7 +114,7 @@ function offeredCall() {
   const hub = new ConversationRelayHub(harbourHearthSchedule);
   const greeting = hub.ingest("a", setup("CA-a"));
   const offer = hub.ingest("a", prompt("Could I change my Saturday shift?", true));
-  assert.match(tokens(offer)[0], /10:00–18:00/);
+  assert.match(tokens(offer)[0], /10 AM to 6 PM/);
   return { hub, greeting, offer };
 }
 
@@ -140,7 +140,7 @@ test("interrupt metadata and partial words cannot accept a cut-off offer", () =>
     { type: "interrupt" }, prompt("Yes", false), prompt("Yes", true, "interim"), prompt(" ", true),
   ]) assert.deepEqual(hub.ingest("a", event), []);
   const repeat = tokens(hub.ingest("a", prompt("Yes", true)))[0];
-  assert.match(repeat, /10:00–18:00.*confirm.*\?/);
+  assert.match(repeat, /10 AM to 6 PM.*confirm.*\?/);
   finishCall(hub, false);
 });
 
@@ -166,10 +166,10 @@ for (const interrupted of [false, true]) {
       const { hub } = offeredCall();
       if (interrupted) hub.ingest("a", { type: "interrupt" });
       const reply = tokens(hub.ingest("a", prompt("Yes, Sunday 1 pm to 9 pm", true)))[0];
-      assert.match(reply, /13:00–21:00.*confirm.*\?/);
+      assert.match(reply, /1 PM to 9 PM.*confirm.*\?/);
       if (confirmed) hub.ingest("a", prompt("Yes, please", true));
       const recap = finishCall(hub, confirmed);
-      if (confirmed) assert.match(recap, /Shift change confirmed.*13:00–21:00/);
+      if (confirmed) assert.match(recap, /Shift change confirmed.*1 PM to 9 PM/);
       else assert.match(recap, /No shift change/);
     });
   }
@@ -196,3 +196,28 @@ for (const ambiguous of ["Yes, Monday", "Yes, one to nine", "Yes, at 3", "Yes, l
     finishCall(hub, false);
   });
 }
+
+test("fourth call: interrupt, correct, confirm, and teach a different request", () => {
+  const { hub, offer } = offeredCall();
+  assert.equal(tokens(offer)[0], "I've got an opening on Sunday from 10 AM to 6 PM. Would that work for you?");
+  hub.ingest("a", { type: "interrupt" });
+  const readback = tokens(hub.ingest("a", prompt("Yes, Sunday 1 PM to 9 PM.", true)));
+  assert.deepEqual(readback, ["Got it. Sunday from 1 PM to 9 PM. Can you confirm that?"]);
+  const booked = tokens(hub.ingest("a", prompt("Yes, please.", true)));
+  assert.deepEqual(booked, ["You're confirmed for Sunday from 1 PM to 9 PM."]);
+  const closing = finishCall(hub, true);
+  assert.match(closing, /Sunday from 1 PM to 9 PM instead of Saturday/);
+  assert.match(closing, /Would it be possible to switch my Saturday shift to Sunday\?/);
+  assert.equal(closing.match(/Could I change my Saturday shift/gi)?.length, 1);
+  assert.doesNotMatch(closing, /2026|13:00|21:00|10 AM/);
+});
+
+test("an unconfirmed call never teaches Sunday as an agreed destination", () => {
+  const hub = new ConversationRelayHub(harbourHearthSchedule);
+  hub.ingest("a", setup("CA-example"));
+  hub.ingest("a", prompt("could i change my saturday shift", true));
+  const closing = finishCall(hub, false);
+  assert.match(closing, /Would it be possible to switch my Saturday shift\?/);
+  assert.match(closing, /Saturday from 9 AM to 5 PM/);
+  assert.doesNotMatch(closing, /to Sunday/);
+});

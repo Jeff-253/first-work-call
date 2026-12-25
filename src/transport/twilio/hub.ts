@@ -1,3 +1,4 @@
+import { speakRoster, spokenCoaching, spokenRecap } from "./speech.js";
 import type { CallResult } from "../../dialogue/session.js";
 import type { WorkplaceSchedule } from "../../domain/types.js";
 import type { SessionAdapter } from "../adapter.js";
@@ -39,7 +40,7 @@ export class ConversationRelayHub {
     if (!live || live.closingSent) return [];
     const reply = live.adapter.playerSays(text, live.interrupted);
     live.interrupted = false;
-    const spoken: RelayOutbound[] = [textToken(reply, !live.adapter.ended())];
+    const spoken: RelayOutbound[] = [textToken(speakRoster(reply, this.schedule), !live.adapter.ended())];
     if (live.adapter.ended()) spoken.push(...this.closeCall(live));
     return spoken;
   }
@@ -90,12 +91,9 @@ export class ConversationRelayHub {
   }
 
   private closingSpeech(result: CallResult): RelayOutbound[] {
-    const coaching = result.coaching.original
-      ? `You said: ${result.coaching.original} A more natural way to say that is: ${result.coaching.suggestion}`
-      : result.coaching.suggestion;
     return [
-      textToken(result.recap, false),
-      textToken(coaching, false),
+      textToken(spokenRecap(result, this.schedule), false),
+      textToken(spokenCoaching(result), false),
       { type: "end", handoffData: JSON.stringify({ shiftChange: result.outcome.achieved }) },
     ];
   }

@@ -25,12 +25,14 @@ export class CallSession {
   private ended = false;
   private unclearAsks = 0;
 
-  constructor(private readonly schedule: WorkplaceSchedule) {}
+  constructor(private readonly schedule: WorkplaceSchedule, private readonly mode: "text" | "voice" = "text") {}
 
   start(): string {
     const player = firstName(this.schedule.playerName);
     const supervisor = firstName(this.schedule.supervisorName);
-    const line = `Hi ${player}, this is ${supervisor} at ${this.schedule.speechPlace}. What do you need today?`;
+    const line = this.mode === "voice"
+      ? `Hi ${player}, it's ${supervisor} at ${this.schedule.speechPlace}. How can I help?`
+      : `Hi ${player}, this is ${supervisor} at ${this.schedule.speechPlace}. What do you need today?`;
     this.pushSupervisor(line);
     return line;
   }
@@ -239,6 +241,7 @@ export class CallSession {
     const firstOffer = skip.length === 0;
     this.confirmation = setArrangement(this.confirmation, offer);
     const when = formatWhen(offer);
+    if (this.mode === "voice" && firstOffer) return `I've got an opening on ${when}. Would that work for you?`;
     return firstOffer ? `I can move you to ${when}. Does that work?` : `How about ${when}?`;
   }
 
@@ -256,8 +259,10 @@ export class CallSession {
         : `${because} Do you want a different time?`;
     }
     if (this.confirmation.explicitConfirmation) {
+      if (this.mode === "voice") return `You're confirmed for ${when}.`;
       return `You're confirmed for ${when}. I'll update the schedule.`;
     }
+    if (this.mode === "voice") return `Got it. ${when}. Can you confirm that?`;
     return corrected
       ? `Got it — only ${when}. Can you confirm that?`
       : `You want ${when}. Can you confirm that?`;

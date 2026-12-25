@@ -5,7 +5,7 @@ import type { SessionAdapter } from "../adapter.js";
 
 /** One Conversation Relay call. It uses the same dialogue session as the CLI. */
 export function createTwilioVoiceAdapter(schedule: WorkplaceSchedule): SessionAdapter {
-  const session = new CallSession(schedule);
+  const session = new CallSession(schedule, "voice");
   return {
     kind: "twilio-voice",
     start: () => session.start(),

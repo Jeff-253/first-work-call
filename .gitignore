@@ -4,3 +4,10 @@ dist/
 *.log
 .DS_Store
 caller.env.private
+
+.env.*
+!.env.example
+*.env.private
+*.mp3
+*.wav
+*.mp4

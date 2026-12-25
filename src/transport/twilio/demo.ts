@@ -27,6 +27,12 @@ const scenarios: Array<{ title: string; lines: string[]; interruptBefore?: numbe
     lines: ["Could I change my Saturday shift?", "Yes, Sunday 1 pm to 9 pm", "Yes, please.", "Goodbye."],
   },
   {
+    title: "Language help, scheduling conflict and spoken hours",
+    interruptBefore: 3,
+    lines: ["Help me phrase my request in English", "I have a scheduling conflict at work",
+      "Please say those times again", "Sunday one p.m. to nine p.m.", "Yes, please.", "Goodbye."],
+  },
+  {
     title: "Partial speech is ignored",
     lines: [],
   },

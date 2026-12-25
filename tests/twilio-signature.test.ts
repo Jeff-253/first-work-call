@@ -185,3 +185,65 @@ test("optional relay timing reports real interrupt messages without caller data"
   assert.deepEqual(events.map(line => JSON.parse(line).event), ["reply_queued", "relay_interrupt"]);
   for (const line of events) assert.deepEqual(Object.keys(JSON.parse(line)).sort(), ["appMs", "elapsedMs", "event"]);
 });
+
+import { judgingWindow } from "../src/transport/twilio/judging.js";
+const visitor = { ...params, From: "+15005550102" };
+const windowConfig = {
+  FWC_JUDGE_CODE: "02718435", FWC_JUDGE_NUMBER: visitor.To, FWC_JUDGE_UNTIL: "2027-02-17T01:00:00Z",
+};
+const demoWindow = judgingWindow(windowConfig)!;
+const now = demoWindow.until - 3600000;
+function judgeGate(cap = async () => true, clock = () => now) {
+  return new CallGate(key, tags, cap, clock, demoWindow);
+}
+
+test("judge requires signed code, separate consent, duration cap and one-time socket claim", async () => {
+  let updates = 0;
+  const gate = judgeGate(async () => { updates++; return true; });
+  assert.match((await post(gate, visitor)).body, /numDigits="8".*demo code/);
+  assert.equal(gate.claim(visitor.CallSid), 0);
+  const prompt = await post(gate, { ...visitor, Digits: demoWindow.code });
+  assert.match(prompt.body, /Press one/);
+  assert.ok(!prompt.body.includes(demoWindow.code));
+  assert.equal(gate.claim(visitor.CallSid), 0);
+  assert.equal(updates, 0);
+  assert.match((await post(gate, { ...visitor, Digits: "1" })).body, /ConversationRelay/);
+  assert.equal(updates, 1);
+  assert.equal(gate.claim(visitor.CallSid), now + 120000);
+  assert.equal(gate.claim(visitor.CallSid), 0);
+});
+test("private callers keep their original consent flow", async () => {
+  assert.match((await post(judgeGate(), params)).body, /Press one/);
+});
+test("wrong or early input cannot skip code or retry a failed call", async () => {
+  const gate = judgeGate();
+  assert.match((await post(gate, { ...visitor, Digits: demoWindow.code })).body, /Reject/);
+  await post(gate, visitor);
+  for (const Digits of ["1", demoWindow.code, "1"]) {
+    assert.match((await post(gate, { ...visitor, Digits })).body, /Hangup/);
+  }
+  assert.equal(gate.claim(visitor.CallSid), 0);
+});
+test("expired window and wrong destination reject visitors", async () => {
+  let clock = now;
+  const gate = judgeGate(async () => true, () => clock);
+  assert.match((await post(gate, { ...visitor, To: params.From })).body, /Reject/);
+  await post(gate, visitor);
+  await post(gate, { ...visitor, Digits: demoWindow.code });
+  clock = demoWindow.until;
+  assert.match((await post(gate, { ...visitor, Digits: "1" })).body, /Reject/);
+  assert.match((await post(gate, visitor)).body, /Reject/);
+});
+test("failed duration cap denies judges too", async () => {
+  const gate = judgeGate(async () => false);
+  await post(gate, visitor);
+  await post(gate, { ...visitor, Digits: demoWindow.code });
+  assert.match((await post(gate, { ...visitor, Digits: "1" })).body, /Hangup/);
+  assert.equal(gate.claim(visitor.CallSid), 0);
+});
+test("judge mode defaults off and validates complete configuration", () => {
+  assert.equal(judgingWindow({}), undefined);
+  assert.throws(() => judgingWindow({ FWC_JUDGE_CODE: "1" }));
+  assert.throws(() => judgingWindow({ ...windowConfig, FWC_JUDGE_UNTIL: "2027-02-30T00:00:00Z" }));
+  assert.throws(() => judgingWindow({ ...windowConfig, FWC_JUDGE_NUMBER: "example" }));
+});

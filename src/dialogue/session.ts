@@ -1,3 +1,4 @@
+import { predictIntent } from "./intent.js";
 import { confirmCurrent, emptyConfirmation, noteUnclear, rejectCurrent, setArrangement, withdrawCurrent } from "../domain/confirmation.js";
 import { buildRecap, evaluateOutcome } from "../domain/outcome.js";
 import { dateFromWeekday, findSlot, formatWhen, getSlot, nextOffer, rosterHasDate } from "../domain/schedule.js";
@@ -42,10 +43,30 @@ export class CallSession {
     const text = playerText.trim();
     this.transcript.push({ speaker: "player", text });
     const parsed = parseUtterance(text);
-    const reply = this.apply(parsed, interrupted);
+    const reply = this.assist(text, parsed) ?? this.apply(parsed, interrupted);
     this.pushSupervisor(reply);
     if (parsed.end) this.ended = true;
     return reply;
+  }
+
+  private assist(text: string, p: ParsedUtterance): string | undefined {
+    if (p.end || p.query || p.weekday || p.conditional || p.uncertain || p.contrast
+        || p.correction || p.reject || p.vague || /\d/.test(text)) return;
+    const intent = predictIntent(text);
+    const current = this.confirmation.current;
+    if (intent === "repeat") {
+      const slot = current && getSlot(this.schedule, current.slotId);
+      if (!slot) return "We're practising a shift change. Which shift would you like to move?";
+      if (this.confirmation.explicitConfirmation) return "You already confirmed " + formatWhen(slot) + ".";
+      return this.promptForSlot(slot, false);
+    }
+    if (intent === "coach") {
+      return current
+        ? "Try asking, Could you repeat the hours? Now you try."
+        : "Try saying, Could I change my Saturday shift? Now you try.";
+    }
+    if (intent === "reschedule" && !p.moveShift && !p.confirm && !current) return this.offerNextOrAsk();
+    return undefined;
   }
 
   hangUp(): void {

@@ -30,10 +30,14 @@ export async function handleVoiceWebhook(request: VoiceHttpRequest, config: Voic
     return { status: 403, contentType: "text/plain; charset=utf-8", body: "Invalid Twilio signature" };
   }
   const { From, CallSid, Digits } = request.params;
-  const decision = await config.gate.decide(CallSid ?? "", From ?? "", Digits);
+  const decision = await config.gate.decide(CallSid ?? "", From ?? "", Digits, request.params.To);
   const xml = (body: string) => ({ status: 200, contentType: "text/xml; charset=utf-8", body });
   if (decision === "reject") return xml('<Response><Reject reason="rejected"/></Response>');
   if (decision === "hangup") return xml("<Response><Hangup/></Response>");
+  if (decision === "code") {
+    return xml('<Response><Gather input="dtmf" numDigits="8" method="POST" timeout="10" finishOnKey="">' +
+      '<Say>Welcome to First Work Call. Enter your eight digit demo code.</Say></Gather><Hangup/></Response>');
+  }
   if (decision === "ask") {
     // Without an action URL, Gather posts to this same signed webhook.
     return xml('<Response><Say>This is an AI English practice call. Twilio and its providers process your speech in real time. This app does not record audio. Please use fictional details.</Say>' +

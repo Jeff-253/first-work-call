@@ -131,7 +131,12 @@ export function extractTargetWeekday(text: string): string | null {
 }
 
 export function parseUtterance(raw: string): ParsedUtterance {
-  const text = raw.trim();
+  // Preserve ambiguous "one to nine". Only convert explicitly marked hours.
+  const text = raw.trim().replace(
+    /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+([ap])\.?\s*m\b\.?/gi,
+    (_, hour: string, period: string) =>
+      String("zero one two three four five six seven eight nine ten eleven twelve".split(" ").indexOf(hour.toLowerCase())) + " " + period + "m",
+  );
   const range = parseTimeRange(text);
   const singleStart = range ? null : parseSingleClock(text);
   const date = extractTargetDate(text);

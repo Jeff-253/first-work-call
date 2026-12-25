@@ -1,12 +1,12 @@
-# First Work Call (第一通工作电话)
+# First Work Call
 
-Local practice for English learners who have just arrived in Canada and need to rehearse a work phone call.
+Phone and offline practice for English learners who have just arrived in Canada and need to rehearse a work phone call.
 
 The keyboard simulator runs offline. The separate voice service handles inbound practice calls and updates their duration limit via Twilio.
 
 ## Scene
 
-You are Jamie Ellison, a new team member at the fictional Harbour & Hearth Café in Toronto. You call your supervisor, Riley Moss, to move a Saturday shift to Sunday. Riley is a gender-neutral fictional name. The conversation is in English and is meant to last about two or three minutes. This round has this one scene.
+You are Jamie Ellison, a new team member at the fictional Harbour & Hearth Café in Toronto. You call your supervisor, Riley Moss, to move a Saturday shift to Sunday. Riley is a gender-neutral fictional name. The conversation is in English and is meant to last up to two minutes. This round has this one scene.
 
 You can type freely. There is no button menu. Riley asks one question at a time and may offer another time if you say no. If you correct a date or time, only the corrected arrangement is kept. The shift changes only when you explicitly confirm a slot that is actually open. After the call, you get a recap and one more natural wording of a sentence you said. Pronunciation is not scored.
 
@@ -21,70 +21,42 @@ Dates are fixtures, so the recap does not depend on today's date.
 | Sunday 13 December 2026, 10:00–18:00 | Available. Riley offers this first if you do not name a time. |
 | Sunday 13 December 2026, 13:00–21:00 | Available alternative |
 
-## Install
+## Run the demo
 
-Requires Node.js 20 or newer.
+Use Node.js 22 and npm. Install dependencies once with network access. The tests, keyboard practice and Relay simulation then run offline without credentials.
 
-```bash
-npm install
-```
-
-## Start
-
-From the repo root:
-
-```bash
-npm start
-```
-
-Type your lines at the `You:` prompt. Type `goodbye` to hang up.
-
-Replay a recorded player script:
-
-```bash
-npm start -- --script examples/scripts/happy-path.txt
-```
-
-Replay every example:
-
-```bash
-npm run demo
-```
-
-## Test
-
-```bash
-npm test
-```
-
-Optional type check:
-
-```bash
+```sh
+npm ci
 npm run typecheck
-```
-
-## 本地模拟
-
-Install and run with no API key and no network. Node.js 20 or newer is required.
-
-```bash
-npm install
 npm test
-npm run typecheck
-npm start
-npm run demo
 npm run demo:relay
+npm start
 ```
 
-`npm start` is the keyboard simulator. `npm run demo` replays the text scripts, including `examples/scripts/sunday-at-3pm.txt`. `npm run demo:relay` feeds simulated Conversation Relay messages through the voice adapter. Neither command places a phone call.
+Type "Goodbye" to finish. Run `npm run demo` to replay the scripted examples.
 
-The voice process is separate from the text simulator:
+## Try the phone exercise
 
-```bash
-npm run voice
-```
+Use the project number and temporary demo code supplied separately by the organizer or operator. The demo line is closed unless explicitly enabled. Normal carrier charges may apply.
 
-That command runs `tsx src/transport/twilio/server.ts`. It reads variables already present in the process environment. It does not load a `.env` file. Writing values into `.env` does nothing until those variables are exported in the same shell.
+1. Call from a phone that sends caller ID. Enter the eight digits if prompted. After the speech processing notice, press 1 to agree or hang up. Use fictional details only.
+2. After Riley greets you, try “Help me phrase my request in English.” Then say “I have a scheduling conflict at work.”
+3. Ask “Please say those times again.” Interrupt the offer with “Sunday one PM to nine PM.”
+4. Check the new hours before saying “Yes, please.” Say “Goodbye” and stay on for the recap and a language tip.
+
+## How Riley responds
+
+Twilio Voice sends a signed inbound webhook. After consent, ConversationRelay streams speech events over a secure WebSocket. The session hub tracks interruptions per call and waits for final transcripts. A local TypeScript dialogue manager combines an intent classifier, schedule resolution and explicit confirmation. Relay speaks the response.
+
+[The classifier](src/dialogue/intent.ts) trains a multinomial Naive Bayes model once on 32 short, fictional English examples. It routes requests for language help, a repeat or a shift change. It uses unique known words, additive smoothing, equal class priors and a minimum likelihood margin. Low evidence falls back to the dialogue rules. This is a small scenario-specific model. It can miss unfamiliar phrasing and has no independent accuracy benchmark. It never confirms a shift or chooses hours. No external language-model account is needed.
+
+[CallSession](src/dialogue/session.ts) handles times and agreement. A changed offer requires a fresh yes. “One PM to nine PM” has explicit hours. “One to nine” needs clarification. A bare yes that cuts off a proposal triggers a readback. The fictional schedule lives in memory. Each call starts fresh.
+
+## Voice operator setup
+
+Use a dedicated Twilio Voice number with ConversationRelay enabled. Install development dependencies too, since the voice service uses tsx. Run one process behind a TLS reverse proxy. Forward the public HTTPS POST route and WSS upgrade route to the loopback listener. Preserve form bodies and the Twilio signature header. Point the number's incoming Voice webhook at the exact configured HTTPS URL using POST only after a dry run. No outbound dialer is included.
+
+`npm run voice` reads the exported environment, not a dotenv file. See [.env.example](.env.example).
 
 ### Restricted inbound test
 
@@ -131,16 +103,31 @@ Only one WebSocket setup can claim the approved CallSid. A local timer
 also ends Relay 120 seconds after the first webhook, including consent time.
 No automatic dialing. No app audio recording or transcript storage.
 This does not cap total charges across calls. Check actual call duration and
-cost after a supervised test. Live carrier behavior remains unverified.
+cost after a supervised test. The optional judge flow still requires a separate live check.
+
+### Optional judge window
+
+Keep the existing private settings. Add all three variables together only on a separate supervised instance.
+
+- `FWC_JUDGE_NUMBER` is the dedicated Twilio destination in E.164 form. It must match the signed To field.
+- `FWC_JUDGE_CODE` is a new eight-digit string generated privately. Use a disposable code unique to this demo. Twilio may retain keypad input in its request records. Never reuse an account PIN or publish the code.
+- `FWC_JUDGE_UNTIL` is an absolute UTC deadline in YYYY-MM-DDTHH:mm:ssZ format. Set it to cover the full authorized judging window.
+
+Only the allowlisted test callers bypass the demo code. Other callers need a valid E.164 caller ID, the correct destination and the code before the separate consent prompt. A bad code ends the call. The code and consent time count towards the local 120-second deadline. At expiry new visitor calls are rejected. To disable immediately, remove the webhook, remove all three variables, restart and verify an unlisted caller is rejected. Restore the prior configuration if verification fails.
+
+An answered call can incur charges before code entry. The gate retains up to 64 sessions in one process and limits each call, with no aggregate spending cap. Use billing alerts, review usage and keep the operator able to disconnect routing. Do not expose logs, webhook bodies, caller IDs or recordings. Run the offline tests before changing any live route.
 
 ## Verification
 
-- **本地模拟验证** — the text CLI, the automated tests, and the simulated Conversation Relay scenarios run on this machine with no API key and no network.
-- **真机尚未验证** — not verified on a real phone or a live Twilio call.
+The original practice scenario was exercised on a real Twilio loopback call with a synthetic caller. The classifier and judge access were added later and have offline test coverage. The local simulator cannot measure carrier latency, real audio cutoff or billing.
+
+## License
+
+[MIT](LICENSE) © 2026 Ke Yang. Use fictional data only.
 
 ## Example transcripts
 
-Recorded dialogues for the four required situations live in [examples/transcripts.md](examples/transcripts.md).
+Examples of four situations live in [examples/transcripts.md](examples/transcripts.md).
 
 | Situation | Player script |
 | --- | --- |

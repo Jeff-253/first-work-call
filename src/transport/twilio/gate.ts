@@ -1,3 +1,4 @@
+import type { JudgingWindow } from "./judging.js";
 import { createHmac } from "node:crypto";
 
 export const LIMIT = 120;
@@ -5,7 +6,7 @@ export function callerTag(key: string, from: string): string {
   return createHmac("sha256", key).update(from).digest("hex");
 }
 
-type Entry = { caller: string; deadline: number; phase: "waiting" | "setting" | "ready" | "used" };
+type Entry = { caller: string; deadline: number; judge: boolean; phase: "code" | "waiting" | "setting" | "ready" | "used" };
 export class CallGate {
   private entries = new Map<string, Entry>();
   private allowed: Set<string>;
@@ -13,6 +14,7 @@ export class CallGate {
     private key: string, tags: string,
     private cap: (sid: string) => Promise<boolean>,
     private clock = Date.now,
+    private judging?: JudgingWindow,
   ) {
     this.allowed = new Set(tags.split(",").map(t => t.trim()));
     if (key.length < 32 || [...this.allowed].some(t => !/^[a-f0-9]{64}$/.test(t))) {
@@ -20,19 +22,30 @@ export class CallGate {
     }
   }
 
-  async decide(sid: string, from: string, digit?: string): Promise<"reject"|"ask"|"hangup"|"connect"> {
+  async decide(sid: string, from: string, digit?: string, to?: string): Promise<"code"|"reject"|"ask"|"hangup"|"connect"> {
     if (!/^CA[a-fA-F0-9]{32}$/.test(sid) || !/^\+[1-9]\d{7,14}$/.test(from)) return "reject";
     const caller = callerTag(this.key, from);
-    if (!this.allowed.has(caller)) return "reject";
+    const judge = !this.allowed.has(caller);
     const now = this.clock();
+    if (judge && (!this.judging || to !== this.judging.number || now >= this.judging.until)) return "reject";
     for (const [id, item] of this.entries) if (item.deadline <= now) this.entries.delete(id);
     const entry = this.entries.get(sid);
     if (!entry) {
       if (digit !== undefined || this.entries.size >= 64) return "reject";
-      this.entries.set(sid, { caller, deadline: now + LIMIT * 1000, phase: "waiting" });
+      const deadline = Math.min(now + LIMIT * 1000, judge ? this.judging!.until : Infinity);
+      this.entries.set(sid, { caller, judge, deadline, phase: judge ? "code" : "waiting" });
+      if (judge) return "code";
       return "ask";
     }
-    if (caller !== entry.caller || entry.phase !== "waiting") return "hangup";
+    if (caller !== entry.caller || judge !== entry.judge) return "hangup";
+    if (entry.phase === "code") {
+      if (digit === undefined) return "code";
+      entry.phase = "used";
+      if (!this.judging || digit !== this.judging.code) return "hangup";
+      entry.phase = "waiting";
+      return "ask";
+    }
+    if (entry.phase !== "waiting") return "hangup";
     if (digit === undefined) return "ask";
     entry.phase = "used";
     if (digit !== "1") return "hangup";

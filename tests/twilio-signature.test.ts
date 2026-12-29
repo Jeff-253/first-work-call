@@ -1,3 +1,4 @@
+import { UsageGuard } from "../src/transport/twilio/usage.js";
 import { CallGate, callerTag, callLimit } from "../src/transport/twilio/gate.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -194,7 +195,8 @@ const windowConfig = {
 const demoWindow = judgingWindow(windowConfig)!;
 const now = demoWindow.until - 3600000;
 function judgeGate(cap = async () => true, clock = () => now) {
-  return new CallGate(key, tags, cap, clock, demoWindow);
+  return new CallGate(key, tags, cap, clock, demoWindow,
+    new UsageGuard({ A: 0, R: 0 }, () => {}, () => {}));
 }
 
 test("judge requires signed code, separate consent, duration cap and one-time socket claim", async () => {
@@ -246,4 +248,19 @@ test("judge mode defaults off and validates complete configuration", () => {
   assert.throws(() => judgingWindow({ FWC_JUDGE_CODE: "1" }));
   assert.throws(() => judgingWindow({ ...windowConfig, FWC_JUDGE_UNTIL: "2027-02-30T00:00:00Z" }));
   assert.throws(() => judgingWindow({ ...windowConfig, FWC_JUDGE_NUMBER: "example" }));
+});
+
+test("signed fifth judge call is rejected before the keypad prompt", async () => {
+  const gate = judgeGate();
+  for (let i = 1; i <= 5; i++) {
+    const data = { ...visitor, CallSid: "CA" + String(i).padStart(32, "0") };
+    const { body } = await post(gate, data);
+    if (i < 5) {
+      assert.match(body, /<Gather/);
+      assert.match((await post(gate, data)).body, /<Gather/);
+    } else {
+      assert.match(body, /<Reject/);
+      assert.doesNotMatch(body, /Gather|Say|ConversationRelay/);
+    }
+  }
 });

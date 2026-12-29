@@ -1,3 +1,4 @@
+import type { UsageGuard } from "./usage.js";
 import type { JudgingWindow } from "./judging.js";
 import { createHmac } from "node:crypto";
 
@@ -15,7 +16,9 @@ export class CallGate {
     private cap: (sid: string) => Promise<boolean>,
     private clock = Date.now,
     private judging?: JudgingWindow,
+    private usage?: UsageGuard,
   ) {
+    if (judging && !usage) throw new Error("Judge mode requires a usage guard");
     this.allowed = new Set(tags.split(",").map(t => t.trim()));
     if (key.length < 32 || [...this.allowed].some(t => !/^[a-f0-9]{64}$/.test(t))) {
       throw new Error("Configure FWC_CALLER_KEY and FWC_ALLOWED_TAGS before starting");
@@ -32,6 +35,7 @@ export class CallGate {
     const entry = this.entries.get(sid);
     if (!entry) {
       if (digit !== undefined || this.entries.size >= 64) return "reject";
+      if (this.usage && !this.usage.admit(caller, now)) return "reject";
       const deadline = Math.min(now + LIMIT * 1000, judge ? this.judging!.until : Infinity);
       this.entries.set(sid, { caller, judge, deadline, phase: judge ? "code" : "waiting" });
       if (judge) return "code";
@@ -53,6 +57,7 @@ export class CallGate {
     try {
       if (!(await this.cap(sid)) || this.clock() >= entry.deadline) return "hangup";
     } catch { return "hangup"; }
+    if (this.usage && !this.usage.relay()) return "hangup";
     entry.phase = "ready";
     return "connect";
   }

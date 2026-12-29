@@ -1,3 +1,4 @@
+import { judgeUsage } from "./usage.js";
 import { judgingWindow } from "./judging.js";
 import { CallGate, callLimit } from "./gate.js";
 import { bindSocket } from "./socket.js";
@@ -23,8 +24,10 @@ if (!authToken || !publicWebhookUrl || !publicWebsocketUrl) {
   process.exit(1);
 }
 
+const windowConfig = judgingWindow(process.env);
 const gate = new CallGate(process.env.FWC_CALLER_KEY ?? "", process.env.FWC_ALLOWED_TAGS ?? "",
-  callLimit(process.env.TWILIO_ACCOUNT_SID ?? "", authToken), Date.now, judgingWindow(process.env));
+  callLimit(process.env.TWILIO_ACCOUNT_SID ?? "", authToken), Date.now, windowConfig,
+  windowConfig ? judgeUsage(process.env.FWC_USAGE_FILE) : undefined);
 const hub = new ConversationRelayHub(harbourHearthSchedule);
 const server = createServer((request, response) => {
   void routeHttp(request, response).catch(() => { response.writeHead(500).end(); });

@@ -107,15 +107,28 @@ cost after a supervised test. See [Verification](#verification) for the live jud
 
 ### Optional judge window
 
-Keep the existing private settings. Add all three variables together only on a separate supervised instance.
+Keep the existing private settings. Add all four variables together only on a separate supervised instance.
 
 - `FWC_JUDGE_NUMBER` is the dedicated Twilio destination in E.164 form. It must match the signed To field.
 - `FWC_JUDGE_CODE` is a new eight-digit string generated privately. Use a disposable code unique to this demo. Twilio may retain keypad input in its request records. Never reuse an account PIN or publish the code.
 - `FWC_JUDGE_UNTIL` is an absolute UTC deadline in YYYY-MM-DDTHH:mm:ssZ format. Set it to cover the full authorized judging window.
+- `FWC_USAGE_FILE` is the absolute path to a persistent, private usage file. Existing judge deployments need this fourth setting before restart. Private mode without a judge window requires no change.
 
-Only the allowlisted test callers bypass the demo code. Other callers need a valid E.164 caller ID, the correct destination and the code before the separate consent prompt. A bad code ends the call. The code and consent time count towards the local 120-second deadline. At expiry new visitor calls are rejected. To disable immediately, remove the webhook, remove all three variables, restart and verify an unlisted caller is rejected. Restore the prior configuration if verification fails.
+Only the allowlisted test callers bypass the demo code. Other callers need a valid E.164 caller ID, the correct destination and the code before the separate consent prompt. A bad code ends the call. The code and consent time count towards the local 120-second deadline. At expiry new visitor calls are rejected. To disable immediately, remove the webhook, remove all four judge settings, restart and verify an unlisted caller is rejected. Restore the prior configuration if verification fails.
 
-An answered call can incur charges before code entry. The gate retains up to 64 sessions in one process and limits each call, with no aggregate spending cap. Use billing alerts, review usage and keep the operator able to disconnect routing. Do not expose logs, webhook bodies, caller IDs or recordings. Run the offline tests before changing any live route.
+### Judge usage safeguards
+
+Run exactly one process with one writer. Before enabling routing, provision a private persistent directory outside the repository, writable inside the service sandbox. For example, under systemd use `StateDirectory=fwc-judge` and `StateDirectoryMode=0700` in the service section. Set `FWC_USAGE_FILE=/var/lib/fwc-judge/usage`. As the service user, with the variable exported, initialize it **once** in the prepared directory:
+
+```sh
+node --input-type=module -e 'import {writeFileSync} from "node:fs"; writeFileSync(process.env.FWC_USAGE_FILE, "", {flag:"wx",mode:0o600})'
+```
+
+Never truncate, rotate or recreate this file on startup or rollback. Test in the same sandbox with a separate disposable file and offline fixtures before opening the webhook. Missing or invalid state prevents judge startup. A write failure blocks new admissions and Relay reservations. Disconnect routing and investigate before restarting.
+
+- Before prompting, allow up to four calls per caller in ten minutes and twelve total per minute. These rolling limits use in-memory caller tags and reset on restart.
+- Across restarts, allow up to 180 admissions (including wrong codes) and 75 Relay reservations (after consent and duration checks, before connecting). Both limits include allowlisted calls on this instance. Each reservation appends just one byte, A or R. Failed connections still count. Either exhausted budget blocks new calls, including legitimate judges.
+- Service logs report counters on startup and warn at 50%, 80% and 100%. Monitor them and set separate billing alerts. These counts do not cap dollar charges. Answered calls can cost money before code entry. Keep an operator able to disconnect routing. Do not publish logs, webhook bodies, caller IDs or recordings.
 
 ## Verification
 

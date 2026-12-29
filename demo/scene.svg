@@ -1,0 +1,32 @@
+<svg class="scene" viewBox="0 0 540 204" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<pattern id="stripe" width="36" height="40" patternUnits="userSpaceOnUse"><path fill="#c95f3c" d="M0 0h18v40H0z"/><path fill="#fff2ce" d="M18 0h18v40H18z"/></pattern>
+<pattern id="window" width="20" height="20" patternUnits="userSpaceOnUse"><rect x="4" y="4" width="6" height="11" fill="#faf8ef"/></pattern>
+<g id="tree"><path d="M0 0v-60" stroke="#274c3c" stroke-width="4"/><path d="M-2-24Q-33-25-17-69Q-5-105 9-86Q39-29-2-24" fill="#88a97c"/><path d="M0-6v-63m0 33 12-14m-12 4-10-12" stroke="#2f5745" stroke-width="2" fill="none"/></g>
+</defs>
+<circle cx="404" cy="88" r="56" fill="#ffd092"/>
+<path fill="#dce6d9" d="M14 186V119H39V95H78V137H132V82H168V128H270V158H331V107H355V148H405V115H434V136H450V80H481V128H512V185Z"/>
+<path fill="url(#window)" d="M39 180V98H78V180M450 180V82H481V180"/>
+<path fill="#86a799" d="M381 176L389 84L384 77H380V67H387L390 49H392L394 12H396L398 49H400L403 67H410V77H406L401 84L409 176Z"/>
+<path stroke="#527668" stroke-width="2" d="M379 72h32m-24-5h16m-20 11h24m-12 6v78"/>
+<g fill="none" stroke="#245649" stroke-width="2"><path d="M296 34q8-2 11 5 4-9 12-9m10-11q6-1 9 4 3-6 9-7M83 57q7-2 10 4 2-6 9-8"/></g>
+<use href="#tree" x="62" y="187"/><use href="#tree" x="481" y="187"/>
+<g stroke="#254e40" stroke-width="2.2" stroke-linejoin="round">
+<path fill="#f6d9a6" d="M111 188V54H327V188Z"/>
+<path fill="#326651" d="M102 51h235v10H102zM105 178h228v10H105z"/>
+<path fill="#fdf2d0" d="M114 61h210v28H114z"/>
+<text x="219" y="80" font-family="Georgia,serif" font-size="16" letter-spacing="1" text-anchor="middle" stroke="none" font-weight="bold" fill="#224f43">Harbour &amp; Hearth</text>
+<path fill="#376552" d="M124 109H243V166H124zM257 109H312V188H257z"/>
+<path fill="#a5c5af" d="M130 112H237V159H130zM264 112H305V162H264z"/>
+<path d="M161 111v49m41-49v49m-83 6h129v6H119z" fill="#fef0c9"/>
+<path d="M138 148l15-18m25 20 15-18m80 8 13-14" stroke="#dfebce"/>
+<path fill="#ffd07b" d="M181 112v18l-8 9h16l-8-9"/>
+<path fill="url(#stripe)" d="M110 89H328L340 109V115Q330 125 320 115Q310 125 300 115Q290 125 280 115Q270 125 260 115Q250 125 240 115Q230 125 220 115Q210 125 200 115Q190 125 180 115Q170 125 160 115Q150 125 140 115Q130 125 120 115Q110 125 98 115V109Z"/>
+<path fill="none" d="M98 109H340M270 154v10M327 86h35v13"/>
+<circle cx="359" cy="112" r="17" fill="#fff4d0"/><path fill="#27624d" d="M350 110h14q0 10-7 10t-7-10m14 1q9 0 0 5m-10-9v-4m5 4v-5"/>
+<path fill="#c97c48" d="M351 188l7-42h29l7 42h-6l-4-24-3 24z"/><path fill="#245647" d="M360 150h21l-4 30h-22Z"/>
+<path stroke="#f7e3b0" d="M363 159h12m-13 6h10m-11 6h12"/>
+<path d="M12 188h503M66 195h126m148 0h93" fill="none" stroke-linecap="round"/>
+</g>
+<path fill="#42745b" d="M19 187q-6-31 16-21-6-12 8-12 21 0 27 33M69 187q4-23 19-17-4-28 15-14 13 12 10 31M407 187q1-24 20-17-3-26 18-18 9 5 9 21 16-8 21 14"/>
+</svg>
